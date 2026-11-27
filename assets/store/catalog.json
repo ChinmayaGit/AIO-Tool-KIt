@@ -1,0 +1,203 @@
+{
+  "categories": [
+    {
+      "name": "Deals",
+      "icon": "gift",
+      "color": "#16A34A"
+    },
+    {
+      "name": "PDF",
+      "icon": "pdf",
+      "color": "#DC2626"
+    },
+    {
+      "name": "Image",
+      "icon": "image",
+      "color": "#8B5CF6"
+    },
+    {
+      "name": "Video",
+      "icon": "movie",
+      "color": "#EC4899"
+    },
+    {
+      "name": "Audio",
+      "icon": "music",
+      "color": "#14B8A6"
+    },
+    {
+      "name": "Documents",
+      "icon": "doc",
+      "color": "#0EA5E9"
+    },
+    {
+      "name": "Books",
+      "icon": "book",
+      "color": "#B45309"
+    },
+    {
+      "name": "Downloaders",
+      "icon": "download",
+      "color": "#EF4444"
+    },
+    {
+      "name": "Media",
+      "icon": "tv",
+      "color": "#E11D48"
+    },
+    {
+      "name": "Network",
+      "icon": "share",
+      "color": "#2563EB"
+    },
+    {
+      "name": "Trackers",
+      "icon": "chart",
+      "color": "#10B981"
+    },
+    {
+      "name": "Health",
+      "icon": "heart",
+      "color": "#10B981"
+    },
+    {
+      "name": "Developer",
+      "icon": "code",
+      "color": "#64748B"
+    },
+    {
+      "name": "Archive",
+      "icon": "folder",
+      "color": "#A16207"
+    },
+    {
+      "name": "Business",
+      "icon": "invoice",
+      "color": "#16A34A"
+    },
+    {
+      "name": "3D",
+      "icon": "cube",
+      "color": "#0891B2"
+    },
+    {
+      "name": "Games",
+      "icon": "flash",
+      "color": "#DC2626"
+    },
+    {
+      "name": "Tools",
+      "icon": "lock",
+      "color": "#6366F1"
+    }
+  ],
+  "apps": [
+    "pdf-toolkit",
+    "image-converter",
+    "video-toolkit",
+    "audio-converter",
+    "doc-converter",
+    "camscanner",
+    "ocr-scanner",
+    "notes",
+    "media-downloader",
+    "torrent-downloader",
+    "free-apps",
+    "price-tracker",
+    "ticket-watcher",
+    "bookings",
+    "bills-tracker",
+    "free-games",
+    "game-prices",
+    "games",
+    "chess",
+    "tic-tac-toe",
+    "game-2048",
+    "flash-player",
+    "developer-toolkit",
+    "api-client",
+    "terminal",
+    "database-studio",
+    "alpine-host",
+    "font-converter",
+    "zip-tool",
+    "invoice-generator",
+    "model-converter",
+    "books",
+    "manga",
+    "vedas",
+    "music",
+    "radio",
+    "video-player",
+    "iptv",
+    "movies",
+    "workout",
+    "health",
+    "calls",
+    "messages",
+    "nearby-share",
+    "screen-share",
+    "clipboard-sync",
+    "file-transfer",
+    "network-monitor",
+    "password-vault",
+    "cards-insurance",
+    "compass"
+  ],
+  "essential": [
+    "notes",
+    "camscanner",
+    "bills-tracker",
+    "database-studio",
+    "ocr-scanner",
+    "file-transfer",
+    "nearby-share",
+    "pdf-toolkit",
+    "developer-toolkit",
+    "terminal",
+    "books",
+    "compass",
+    "password-vault"
+  ],
+  "featured": [
+    "movies",
+    "games",
+    "vedas",
+    "password-vault",
+    "camscanner",
+    "bills-tracker",
+    "pdf-toolkit",
+    "nearby-share",
+    "video-toolkit",
+    "media-downloader",
+    "books",
+    "music",
+    "iptv",
+    "clipboard-sync",
+    "workout",
+    "price-tracker"
+  ],
+  "upcoming": [
+    {
+      "name": "Podcast Studio",
+      "category": "Audio",
+      "icon": "audio",
+      "color": "#EC4899",
+      "description": "Stream and download millions of free podcasts with offline chapter markers and playback speeds."
+    },
+    {
+      "name": "LAN Multiplayer Arena",
+      "category": "Games",
+      "icon": "game",
+      "color": "#E11D48",
+      "description": "Play local network party games across phones and laptops with zero setup."
+    },
+    {
+      "name": "Markdown Slides & Keynote",
+      "category": "Documents",
+      "icon": "doc",
+      "color": "#0EA5E9",
+      "description": "Create beautiful interactive presentation slides from simple Markdown files."
+    }
+  ]
+}

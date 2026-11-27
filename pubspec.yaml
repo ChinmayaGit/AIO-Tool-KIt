@@ -1,0 +1,168 @@
+name: toolkit
+description: "Toolkit: WebDeck Store apps and extensions."
+# The following line prevents the package from being accidentally published to
+# pub.dev using `flutter pub publish`. This is preferred for private packages.
+publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+
+# The following defines the version and build number for your application.
+# A version number is three numbers separated by dots, like 1.2.43
+# followed by an optional build number separated by a +.
+# Both the version and the builder number may be overridden in flutter
+# build by specifying --build-name and --build-number, respectively.
+# In Android, build-name is used as versionName while build-number used as versionCode.
+# Read more about Android versioning at https://developer.android.com/studio/publish/versioning
+# In iOS, build-name is used as CFBundleShortVersionString while build-number is used as CFBundleVersion.
+# Read more about iOS versioning at
+# https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
+# In Windows, build-name is used as the major, minor, and patch parts
+# of the product and file versions while build-number is used as the build suffix.
+version: 1.1.0+2
+
+environment:
+  sdk: ^3.13.5
+
+# Dependencies specify other packages that your package needs in order to work.
+# To automatically upgrade your package dependencies to the latest versions
+# consider running `flutter pub upgrade --major-versions`. Alternatively,
+# dependencies can be manually updated by changing the version numbers below to
+# the latest version available on pub.dev. To see which dependencies have newer
+# versions available, run `flutter pub outdated`.
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # The following adds the Cupertino Icons font to your application.
+  # Use with the CupertinoIcons class for iOS style icons.
+  cupertino_icons: ^1.0.8
+  http: ^1.6.0
+  archive: ^4.5.2
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  shelf: ^1.4.3
+  shelf_static: ^1.2.0
+  provider: ^6.1.5+1
+  url_launcher: ^6.3.3
+  webview_flutter: ^4.14.1
+  file_picker: ^13.2.0
+  mime: ^2.1.0
+  webview_flutter_wkwebview: ^3.27.2
+  webview_flutter_android: ^4.14.1
+  webview_flutter_platform_interface: ^2.15.1
+  crypto: ^3.0.6
+  permission_handler: ^13.0.2
+  supabase_flutter: ^2.18.3
+  app_links: ^7.2.2
+  xml: ^7.1.0
+  local_auth: ^3.0.2
+
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  cross_file: ^0.3.5+5
+
+  # The "flutter_lints" package below contains a set of recommended lints to
+  # encourage good coding practices. The lint set provided by the package is
+  # activated in the `analysis_options.yaml` file located at the root of your
+  # package. See that file for information about deactivating specific lint
+  # rules and activating additional ones.
+  flutter_lints: ^6.0.0
+
+# For information on the generic Dart part of this file, see the
+# following page: https://dart.dev/tools/pub/pubspec
+
+# The following section is specific to Flutter packages.
+flutter:
+
+  # The following line ensures that the Material Icons font is
+  # included with your application, so that you can use the icons in
+  # the material Icons class.
+  uses-material-design: true
+
+  # Assets
+  assets:
+    - assets/icons/
+    - assets/images/
+    - assets/vendor/
+    - assets/runtime/
+    - assets/runtime/vendor/
+    - assets/store/
+    - assets/developer/
+    - docs/building-apps.md
+    - assets/store/image-converter/
+    - assets/store/free-games/
+    - assets/store/free-apps/
+    - assets/store/price-tracker/
+    - assets/store/ticket-watcher/
+    - assets/store/media-downloader/
+    - assets/store/doc-converter/
+    - assets/store/pdf-toolkit/
+    - assets/store/video-toolkit/
+    - assets/store/audio-converter/
+    - assets/store/developer-toolkit/
+    - assets/store/zip-tool/
+    - assets/store/invoice-generator/
+    - assets/store/model-converter/
+    - assets/store/game-prices/
+    - assets/store/books/
+    - assets/store/music/
+    - assets/store/network-monitor/
+    - assets/store/video-player/
+    - assets/store/iptv/
+    - assets/store/flash-player/
+    - assets/store/api-client/
+    - assets/store/terminal/
+    - assets/store/workout/
+    - assets/store/health/
+    - assets/store/file-transfer/
+    - assets/store/nearby-share/
+    - assets/store/messages/
+    - assets/store/clipboard-sync/
+    - assets/store/movies/
+    - assets/store/games/
+    - assets/store/vedas/
+    - assets/store/cards-insurance/
+    - assets/store/compass/
+    - assets/store/radio/
+    - assets/store/chess/
+    - assets/store/tic-tac-toe/
+    - assets/store/game-2048/
+    - assets/store/manga/
+    - assets/store/camscanner/
+    - assets/store/bills-tracker/
+    - assets/store/notes/
+    - assets/store/bookings/
+    - assets/store/alpine-host/
+    - assets/store/database-studio/
+    - assets/store/torrent-downloader/
+    - assets/store/calls/
+    - assets/store/screen-share/
+    - assets/store/ocr-scanner/
+    - assets/store/font-converter/
+    - assets/store/password-vault/
+
+  # An image asset can refer to one or more resolution-specific "variants", see
+  # https://flutter.dev/to/resolution-aware-images
+
+  # For details regarding adding assets from package dependencies, see
+  # https://flutter.dev/to/asset-from-package
+
+  # To add custom fonts to your application, add a fonts section here,
+  # in this "flutter" section. Each entry in this list should have a
+  # "family" key with the font family name, and a "fonts" key with a
+  # list giving the asset and other descriptors for the font. For
+  # example:
+  # fonts:
+  #   - family: Schyler
+  #     fonts:
+  #       - asset: fonts/Schyler-Regular.ttf
+  #       - asset: fonts/Schyler-Italic.ttf
+  #         style: italic
+  #   - family: Trajan Pro
+  #     fonts:
+  #       - asset: fonts/TrajanPro.ttf
+  #       - asset: fonts/TrajanPro_Bold.ttf
+  #         weight: 700
+  #
+  # For details regarding fonts from package dependencies,
+  # see https://flutter.dev/to/font-from-package

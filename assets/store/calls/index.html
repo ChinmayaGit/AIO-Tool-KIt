@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice & Video Calls</title>
+  <link rel="stylesheet" href="/__webdeck/ui.css">
+  <style>
+    /* Absolute rule for hidden elements */
+    [hidden] {
+      display: none !important;
+    }
+
+    /* Profile banner */
+    .profile-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--wd-surface);
+      border: 1px solid var(--wd-border);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .profile-pill:hover {
+      border-color: #388BFD;
+      background: rgba(56,139,253,.08);
+    }
+    .transport-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .transport-chip {
+      padding: 6px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--wd-border);
+      background: var(--wd-surface);
+      color: var(--wd-muted);
+      transition: all .15s;
+    }
+    .transport-chip.active {
+      background: rgba(22,163,74,.15);
+      border-color: #16A34A;
+      color: #10B981;
+    }
+
+    /* Caller ID Quick Card */
+    .my-number-card {
+      background: linear-gradient(135deg, rgba(22,163,74,.12), rgba(56,139,253,.12));
+      border: 1px solid rgba(22,163,74,.3);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .my-number-digits {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: .5px;
+      font-family: monospace;
+      color: #10B981;
+    }
+
+    /* Tabs */
+    .call-tabs {
+      display: flex;
+      gap: 12px;
+      border-bottom: 1px solid var(--wd-border);
+      margin-bottom: 18px;
+    }
+    .call-tab {
+      padding: 8px 16px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      color: var(--wd-muted);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+    }
+    .call-tab.active {
+      color: var(--wd-primary, #388BFD);
+      border-bottom-color: var(--wd-primary, #388BFD);
+    }
+
+    /* Main Dual-Column Layout: Dialer + Contacts together */
+    .calls-main-layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .calls-main-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Dialpad layout */
+    .dialpad-container {
+      background: var(--wd-surface);
+      border: 1px solid var(--wd-border);
+      border-radius: 16px;
+      padding: 20px;
+      text-align: center;
+    }
+    .dial-display {
+      background: var(--wd-bg, #0B1120);
+      border: 1px solid var(--wd-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .dial-number {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--wd-fg);
+      min-height: 32px;
+      outline: none;
+      word-break: break-all;
+    }
+    .dial-backspace {
+      background: none;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      color: var(--wd-muted);
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .dial-backspace:hover {
+      background: rgba(255,255,255,.1);
+      color: var(--wd-fg);
+    }
+    .dial-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .dial-key {
+      background: rgba(255,255,255,.04);
+      border: 1px solid var(--wd-border);
+      border-radius: 50%;
+      width: 68px;
+      height: 68px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all .1s;
+      user-select: none;
+    }
+    .dial-key:hover {
+      background: rgba(255,255,255,.08);
+      border-color: #388BFD;
+    }
+    .dial-key:active {
+      background: rgba(56,139,253,.2);
+      transform: scale(.95);
+    }
+    .dial-key-digit {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .dial-key-letters {
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--wd-muted);
+      letter-spacing: 1.5px;
+      margin-top: 2px;
+    }
+    .dial-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+    .btn-dial-voice {
+      background: #16A34A;
+      color: #fff;
+      border: none;
+      border-radius: 28px;
+      padding: 12px 24px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(22,163,74,.4);
+      transition: transform .1s;
+      flex: 1;
+      justify-content: center;
+    }
+    .btn-dial-video {
+      background: #8B5CF6;
+      color: #fff;
+      border: none;
+      border-radius: 28px;
+      padding: 12px 24px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(139,92,246,.4);
+      transition: transform .1s;
+      flex: 1;
+      justify-content: center;
+    }
+    .btn-dial-voice:active, .btn-dial-video:active {
+      transform: scale(.96);
+    }
+
+    /* Contacts Pane */
+    .contacts-pane {
+      background: var(--wd-surface);
+      border: 1px solid var(--wd-border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .contact-card {
+      background: var(--wd-bg, #0B1120);
+      border: 1px solid var(--wd-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      transition: border-color .15s;
+    }
+    .contact-card:hover {
+      border-color: rgba(56,139,253,.5);
+    }
+    .contact-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #10B981, #3B82F6);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      color: #fff;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* Active Call Stage */
+    .call-stage {
+      position: relative;
+      width: 100%;
+      height: 480px;
+      background: #090D16;
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 36px rgba(0,0,0,.5);
+      border: 1px solid rgba(255,255,255,.08);
+    }
+    .remote-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .audio-visualizer-canvas {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .local-pip {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      width: 150px;
+      aspect-ratio: 16/9;
+      background: #1e293b;
+      border: 2px solid rgba(255,255,255,.3);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 6px 18px rgba(0,0,0,.4);
+      cursor: grab;
+    }
+    .local-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    .call-hud {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      background: rgba(0,0,0,.65);
+      backdrop-filter: blur(10px);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      color: #94A3B8;
+      border: 1px solid rgba(255,255,255,.1);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .call-controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 14px;
+      background: rgba(0,0,0,.7);
+      backdrop-filter: blur(12px);
+      padding: 10px 20px;
+      border-radius: 36px;
+      border: 1px solid rgba(255,255,255,.15);
+      box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    }
+    .call-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all .15s;
+    }
+    .btn-hangup { background: #EF4444; color: #fff; }
+    .btn-hangup:hover { background: #DC2626; }
+    .btn-toggle { background: rgba(255,255,255,.15); color: #fff; }
+    .btn-toggle:hover { background: rgba(255,255,255,.25); }
+    .btn-toggle.active { background: #EF4444; }
+
+    /* Modals - Hidden by default unless active */
+    .call-modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,.75);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 20px;
+    }
+    .call-modal-overlay.active {
+      display: flex !important;
+    }
+    .call-modal {
+      background: var(--wd-bg, #0F172A);
+      border: 1px solid var(--wd-border);
+      border-radius: 18px;
+      max-width: 460px;
+      width: 100%;
+      padding: 26px;
+      box-shadow: 0 16px 40px rgba(0,0,0,.6);
+      text-align: left;
+    }
+
+    /* Incoming Call Banner */
+    .incoming-pulse {
+      animation: pulse-ring 1.6s infinite ease-out;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(.95); box-shadow: 0 0 0 0 rgba(16,185,129,.7); }
+      70% { transform: scale(1.05); box-shadow: 0 0 0 24px rgba(16,185,129,0); }
+      100% { transform: scale(.95); box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+    }
+    .relay-banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 14px;
+      border-radius: 12px; background: rgba(245, 158, 11, .12); border: 1px solid rgba(245, 158, 11, .45); }
+    .relay-banner[hidden] { display: none; }
+    .transport-chip.soon { opacity: .45; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="wd-app" style="max-width:1080px">
+    
+    <!-- Top Bar -->
+    <div class="wd-header">
+      <div class="wd-icon" style="background:#16A34A;color:#fff">📞</div>
+      <div>
+        <h1 style="display:flex;align-items:center;gap:10px">
+          Voice & Video Calls
+          <span class="wd-badge" id="callerBadge" style="background:rgba(22,163,74,.2);color:#10B981;font-weight:700">P2P Ready</span>
+        </h1>
+        <div class="wd-sub">Call by number over the internet, or directly on the same Wi-Fi</div>
+      </div>
+      <div class="wd-spacer"></div>
+
+      <!-- Caller Profile Pill -->
+      <div class="profile-pill" id="profilePill" title="Click to edit your Caller ID or generate a new number">
+        <span style="font-size:16px">👤</span>
+        <div>
+          <div style="font-weight:700;line-height:1.2" id="pillName">My Device</div>
+          <div style="font-size:11px;color:var(--wd-muted)" id="pillNumber">Setting up…</div>
+        </div>
+        <span style="font-size:13px;opacity:.6">✏️</span>
+      </div>
+    </div>
+
+    <!-- Service notice -->
+    <div class="relay-banner" id="relayBanner" hidden>
+      <div style="font-size:22px">⚠️</div>
+      <div style="flex:1">
+        <div style="font-weight:700">Internet calling is limited right now</div>
+        <div class="wd-small" style="margin-top:2px;line-height:1.45">
+          Our internet call relay isn't available yet; a free one is coming soon.
+          Calls between some networks (for example mobile data) may connect without audio until then.
+          <b>Calls on the same Wi-Fi work fully.</b> Bluetooth and radio-module calling (with a sender and
+          receiver chip) are coming soon.
+        </div>
+      </div>
+      <button class="wd-btn wd-btn-sm wd-btn-ghost" id="btnDismissBanner" title="Hide for 7 days">✕</button>
+    </div>
+
+    <!-- Device Link Connection & Pairing Widget -->
+    <div id="linkSetup" style="margin-bottom:16px"></div>
+
+    <!-- Transport Mode Selector -->
+    <div class="transport-bar">
+      <span style="font-size:12px;font-weight:600;display:flex;align-items:center;margin-right:6px">Transport:</span>
+      <div class="transport-chip active" data-transport="auto">⚡ Auto-Mesh (Optimal)</div>
+      <div class="transport-chip" data-transport="wifi">📶 Local Wi-Fi (Device Link)</div>
+      <div class="transport-chip" data-transport="internet">🌐 Internet (WebRTC P2P)</div>
+      <div class="transport-chip soon" data-transport="bluetooth" title="Coming soon">ᛒ Bluetooth · soon</div>
+      <div class="transport-chip soon" data-transport="radiowave" title="Coming soon: needs a radio sender/receiver module">📡 Radio module · soon</div>
+      <div class="wd-spacer"></div>
+      <button class="wd-btn wd-btn-sm" id="btnSimulateIncoming" title="Simulate an incoming call test">🧪 Ring Me (Self-Test)</button>
+    </div>
+
+    <!-- Active Call Screen (Visible during active call) -->
+    <div id="callStageView" hidden style="margin-bottom:24px;display:none">
+      <div class="call-stage" id="callStage">
+        <canvas class="audio-visualizer-canvas" id="audioVisualizer"></canvas>
+        <video class="remote-video" id="remoteVideo" autoplay playsinline></video>
+        
+        <!-- Live HUD Status -->
+        <div class="call-hud" id="callHud">
+          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10B981"></span>
+          <span id="callHudTransport">Local Wi-Fi P2P</span>
+          <span>·</span>
+          <span id="callHudStats"></span>
+        </div>
+
+        <!-- Center Overlay Text -->
+        <div id="callOverlayText" style="position:absolute;color:#fff;text-align:center;z-index:2">
+          <div id="callAvatarIcon" style="font-size:52px;margin-bottom:12px">👤</div>
+          <div style="font-size:24px;font-weight:700" id="callWithText">Connecting…</div>
+          <div style="font-size:14px;color:#94A3B8;margin-top:4px" id="callWithNumber">+1 (555) 000-0000</div>
+          <div style="font-size:16px;font-weight:600;margin-top:10px;color:#10B981" id="callDuration">00:00</div>
+        </div>
+
+        <!-- Local Camera PIP -->
+        <div class="local-pip" id="localPip" hidden style="display:none">
+          <video class="local-video" id="localVideo" autoplay playsinline muted></video>
+        </div>
+
+        <!-- Floating Controls -->
+        <div class="call-controls" id="callControls">
+          <button class="call-btn btn-toggle" id="btnToggleMic" title="Mute/Unmute Mic">🎤</button>
+          <button class="call-btn btn-toggle" id="btnToggleCam" title="Toggle Camera">📹</button>
+          <button class="call-btn btn-toggle" id="btnToggleSpeaker" title="Switch Output / Speaker">🔊</button>
+          <button class="call-btn btn-hangup" id="btnEndCall" title="End Call">📞</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="call-tabs">
+      <div class="call-tab active" data-tab="dialer-contacts">📞 Dialer & Contacts</div>
+      <div class="call-tab" data-tab="recents">🕒 Recent Calls</div>
+      <div class="call-tab" data-tab="settings">⚙️ Network & Mesh Settings</div>
+    </div>
+
+    <!-- Tab 1: Primary Unified Screen (Dialer + Contacts Side-by-Side) -->
+    <div id="tabContentMain">
+      
+      <!-- Your Assigned Caller ID Banner -->
+      <div class="my-number-card">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="font-size:28px">📱</div>
+          <div>
+            <div style="font-size:12px;color:var(--wd-muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Your WebDeck Caller ID</div>
+            <div class="my-number-digits" id="bannerMyNumber">+1 (555) 000-0000</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="wd-btn wd-btn-sm" id="btnQuickCopyNumber" title="Copy your number">📋 Copy Number</button>
+          <button class="wd-btn wd-btn-sm" id="btnQuickRandomize" title="Generate another random unassigned number" style="background:rgba(56,139,253,.15);color:#388BFD;border-color:rgba(56,139,253,.3)">🎲 Randomize Number</button>
+          <button class="wd-btn wd-btn-sm" id="btnQuickEditProfile" title="Edit your caller name or enter specific phone number">✏️ Edit ID</button>
+        </div>
+      </div>
+
+      <!-- Main Dual Column Layout -->
+      <div class="calls-main-layout">
+        
+        <!-- Left Column: Phone Dialpad -->
+        <div class="dialpad-container">
+          <div style="font-weight:700;font-size:14px;margin-bottom:12px;color:var(--wd-muted);text-align:left;display:flex;align-items:center;gap:6px">
+            <span>🔢</span> Phone Dialpad
+          </div>
+
+          <div class="dial-display">
+            <div class="dial-number" id="dialNumberInput" placeholder="Enter number…"></div>
+            <button class="dial-backspace" id="btnDialBackspace" title="Delete digit">⌫</button>
+          </div>
+
+          <div class="dial-grid">
+            <div class="dial-key" data-digit="1"><div class="dial-key-digit">1</div><div class="dial-key-letters">&nbsp;</div></div>
+            <div class="dial-key" data-digit="2"><div class="dial-key-digit">2</div><div class="dial-key-letters">ABC</div></div>
+            <div class="dial-key" data-digit="3"><div class="dial-key-digit">3</div><div class="dial-key-letters">DEF</div></div>
+            <div class="dial-key" data-digit="4"><div class="dial-key-digit">4</div><div class="dial-key-letters">GHI</div></div>
+            <div class="dial-key" data-digit="5"><div class="dial-key-digit">5</div><div class="dial-key-letters">JKL</div></div>
+            <div class="dial-key" data-digit="6"><div class="dial-key-digit">6</div><div class="dial-key-letters">MNO</div></div>
+            <div class="dial-key" data-digit="7"><div class="dial-key-digit">7</div><div class="dial-key-letters">PQRS</div></div>
+            <div class="dial-key" data-digit="8"><div class="dial-key-digit">8</div><div class="dial-key-letters">TUV</div></div>
+            <div class="dial-key" data-digit="9"><div class="dial-key-digit">9</div><div class="dial-key-letters">WXYZ</div></div>
+            <div class="dial-key" data-digit="*"><div class="dial-key-digit">*</div><div class="dial-key-letters">&nbsp;</div></div>
+            <div class="dial-key" data-digit="0"><div class="dial-key-digit">0</div><div class="dial-key-letters">+</div></div>
+            <div class="dial-key" data-digit="#"><div class="dial-key-digit">#</div><div class="dial-key-letters">&nbsp;</div></div>
+          </div>
+
+          <div class="dial-actions">
+            <button class="btn-dial-voice" id="btnDialVoice">📞 Voice Call</button>
+            <button class="btn-dial-video" id="btnDialVideo">📹 Video Call</button>
+          </div>
+        </div>
+
+        <!-- Right Column: Network Directory & Contacts -->
+        <div class="contacts-pane">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <div style="font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px">
+              <span>👥</span> Contacts & Connected Devices (<span id="contactsCount">0</span>)
+            </div>
+            <button class="wd-btn wd-btn-primary wd-btn-sm" id="btnAddContact">+ Add Contact</button>
+          </div>
+
+          <input type="text" class="wd-input" id="searchDirectoryInput" placeholder="🔍 Search contacts by name, number, or device…" style="width:100%;margin-bottom:14px">
+
+          <div id="directoryList" style="max-height:480px;overflow-y:auto"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Tab 2: Recent Calls -->
+    <div id="tabContentRecents" hidden style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <span style="font-size:13px;color:var(--wd-muted)" id="recentsCountText">All call history saved locally</span>
+        <button class="wd-btn wd-btn-sm" id="btnClearRecents">Clear History</button>
+      </div>
+      <div id="recentsList"></div>
+    </div>
+
+    <!-- Tab 3: Network & Audio Settings -->
+    <div id="tabContentSettings" hidden style="display:none">
+      <div class="wd-card" style="margin-bottom:14px">
+        <h3 style="margin-top:0">Caller Profile & Number</h3>
+        <p class="wd-muted wd-small">Your assigned Caller ID is your unique identifier across Internet, Wi-Fi, Bluetooth, and Radiowave mesh networks.</p>
+        <div style="display:flex;gap:12px;align-items:center;margin-top:10px">
+          <button class="wd-btn wd-btn-primary wd-btn-sm" id="btnEditProfile">Edit Name & Number</button>
+          <button class="wd-btn wd-btn-sm" id="btnCopyMyNumber">📋 Copy My Number</button>
+        </div>
+      </div>
+
+      <div class="wd-card" style="margin-bottom:14px">
+        <h3 style="margin-top:0">Audio & Ringtone Test</h3>
+        <p class="wd-muted wd-small">Test microphone levels and synthesized dial / ring tones.</p>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+          <button class="wd-btn wd-btn-sm" id="btnTestRingTone">🔔 Test Ringtone Sound</button>
+          <button class="wd-btn wd-btn-sm" id="btnTestDtmf">🎵 Test Dial Tones</button>
+        </div>
+      </div>
+
+      <div class="wd-card">
+        <h3 style="margin-top:0">Multi-Transport Mesh Diagnostics</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;margin-top:12px">
+          <div style="background:var(--wd-surface);padding:12px;border-radius:8px;border:1px solid var(--wd-border)">
+            <div style="font-weight:700">🌐 Internet WebRTC</div>
+            <div class="wd-small wd-muted">STUN/TURN Signaling · Active</div>
+          </div>
+          <div style="background:var(--wd-surface);padding:12px;border-radius:8px;border:1px solid var(--wd-border)">
+            <div style="font-weight:700">📶 Local Wi-Fi</div>
+            <div class="wd-small wd-muted">Device Link Socket · Ready</div>
+          </div>
+          <div style="background:var(--wd-surface);padding:12px;border-radius:8px;border:1px solid var(--wd-border)">
+            <div style="font-weight:700">ᛒ Bluetooth BLE</div>
+            <div class="wd-small wd-muted">Proximity Audio · Low-Latency</div>
+          </div>
+          <div style="background:var(--wd-surface);padding:12px;border-radius:8px;border:1px solid var(--wd-border)">
+            <div style="font-weight:700">📡 Radiowave Mesh</div>
+            <div class="wd-small wd-muted">Ad-Hoc Offline RF · 433/915 MHz</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Caller ID Setup / Edit Modal (Hidden by default) -->
+  <div class="call-modal-overlay" id="onboardingModal" hidden style="display:none">
+    <div class="call-modal">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <div style="font-size:32px">📱</div>
+        <div>
+          <h2 style="margin:0;font-size:18px" id="modalTitle">Custom Caller ID & Number</h2>
+          <div class="wd-small wd-muted">P2P calls over Internet, Wi-Fi, Bluetooth & Radiowave</div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:14px">
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px">Your Display Name</label>
+        <input type="text" class="wd-input" id="inputProfileName" placeholder="e.g. Alex (Laptop)" style="width:100%">
+      </div>
+
+      <div style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <label style="font-size:12px;font-weight:700">Your Phone / Caller Number</label>
+          <button type="button" class="wd-btn wd-btn-sm" id="btnGenRandomNumber" style="font-size:11px;padding:3px 10px;background:rgba(56,139,253,.15);color:#388BFD;border-color:rgba(56,139,253,.3)">
+            🎲 Generate Random Number
+          </button>
+        </div>
+        <input type="text" class="wd-input" id="inputProfileNumber" placeholder="+1 (555) 000-0000 or enter your number" style="width:100%">
+        <div class="wd-small" id="numberValidationMsg" style="margin-top:6px;font-size:12px;color:var(--wd-muted)">
+          Pick any number or tap "Generate Random Number" to protect your privacy.
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:22px">
+        <button class="wd-btn" id="btnCancelModal">Cancel</button>
+        <button class="wd-btn wd-btn-primary" id="btnSaveProfile">Save Number</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Incoming Call Modal (Hidden by default) -->
+  <div class="call-modal-overlay" id="incomingCallModal" hidden style="display:none">
+    <div class="call-modal" style="text-align:center;max-width:380px">
+      <div class="incoming-pulse" style="width:84px;height:84px;border-radius:50%;background:#16A34A;display:grid;place-items:center;font-size:40px;color:#fff;margin:0 auto 16px">
+        📞
+      </div>
+      <h2 style="margin:0 0 6px 0;font-size:22px" id="incomingCallerName">Jane Doe</h2>
+      <div style="font-size:15px;color:var(--wd-muted)" id="incomingCallerNumber">+1 (555) 492-1829</div>
+      <div class="wd-badge" id="incomingTransportBadge" style="margin:10px auto;display:inline-block;background:rgba(22,163,74,.2);color:#10B981">
+        📶 Incoming Wi-Fi Call
+      </div>
+
+      <div style="display:flex;gap:14px;justify-content:center;margin-top:24px">
+        <button class="call-btn btn-hangup" id="btnDeclineIncoming" title="Decline">✕</button>
+        <button class="call-btn" id="btnAcceptVoice" style="background:#16A34A;color:#fff" title="Accept Voice">📞</button>
+        <button class="call-btn" id="btnAcceptVideo" style="background:#8B5CF6;color:#fff" title="Accept Video">📹</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/__webdeck/ui.js"></script>
+  <script src="linkkit.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

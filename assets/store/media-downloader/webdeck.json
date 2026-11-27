@@ -1,0 +1,25 @@
+{
+  "id": "media-downloader",
+  "name": "Media Downloader",
+  "version": "1.3.0",
+  "description": "Paste a link from YouTube or 1,000+ other sites and choose exactly what to download: every available video quality (4K, 1080p, 720p…) with size estimates, or the audio stream to save as MP3/M4A/Opus/FLAC. Playlists, cover art and subtitles supported. WebDeck installs yt-dlp and FFmpeg for you on first use (on Android too; files go to Download/WebDeck).",
+  "category": "Downloaders",
+  "icon": "download",
+  "color": "#EF4444",
+  "permissions": [
+    "tools",
+    "files",
+    "notify"
+  ],
+  "platforms": [
+    "macos",
+    "windows",
+    "linux",
+    "android"
+  ],
+  "requires": [
+    "yt-dlp",
+    "ffmpeg"
+  ],
+  "author": "WebDeck"
+}

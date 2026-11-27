@@ -1,0 +1,14 @@
+{
+  "id": "ocr-scanner",
+  "name": "Text Scanner (OCR)",
+  "version": "1.0.1",
+  "description": "Turn photos, receipts, screenshots and scanned documents into searchable, copyable text offline.",
+  "category": "Documents",
+  "icon": "text",
+  "color": "#0EA5E9",
+  "permissions": [
+    "files"
+  ],
+  "essential": true,
+  "author": "WebDeck"
+}

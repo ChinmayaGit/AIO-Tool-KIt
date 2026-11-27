@@ -1,0 +1,22 @@
+{
+  "id": "price-tracker",
+  "name": "Shop Price Tracker",
+  "version": "1.1.1",
+  "description": "Track product prices on any shop and see the full price history: a chart and change log for every item, plus a timeline of all price changes. Get notified when a price drops or hits your target. Checks run in the background every 4 hours.",
+  "category": "Deals",
+  "icon": "price",
+  "color": "#10B981",
+  "permissions": [
+    "net",
+    "notify",
+    "jobs"
+  ],
+  "jobs": [
+    {
+      "id": "check-prices",
+      "title": "Check prices",
+      "every": "4h"
+    }
+  ],
+  "author": "WebDeck"
+}

@@ -1,0 +1,9 @@
+Build on Windows with Flutter installed:
+
+  flutter pub get
+  flutter build windows --release
+
+Output folder:
+  build\windows\x64\runner\Release\
+
+Zip that Release folder as WebDeck-windows-x64.zip for distribution.
