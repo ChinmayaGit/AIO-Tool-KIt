@@ -79,6 +79,7 @@
     track: t.trackNumber || null, trackCount: t.trackCount || null, disc: t.discNumber || null, discCount: t.discCount || null,
     year: t.releaseDate ? t.releaseDate.slice(0, 4) : '', genre: t.primaryGenreName || '', cover: art(t.artworkUrl100),
     duration: t.trackTimeMillis ? Math.round(t.trackTimeMillis / 1000) : null, explicit: t.trackExplicitness === 'explicit',
+    preview: t.previewUrl || '',
   });
 
   async function search(q) {
@@ -100,9 +101,10 @@
   }
   let lastSongs = [], lastList = [];
 
-  function songRow(t, i, numbered) {
+  const playBtn = (list, i) => `<button class="play" data-play="${list}:${i}" title="Play">▶</button>`;
+  function songRow(t, i, numbered, list = 'songs') {
     const have = library.some((l) => keyOf(l) === keyOf(t));
-    return `<div class="row">${numbered ? `<span class="n">${t.track || i + 1}</span>` : t.cover ? `<img loading="lazy" src="${esc(art(t.cover, 100))}" alt="">` : '<div class="ph"></div>'}
+    return `<div class="row" data-row="${list}:${i}">${playBtn(list, i)}${numbered ? `<span class="n">${t.track || i + 1}</span>` : t.cover ? `<img loading="lazy" src="${esc(art(t.cover, 100))}" alt="">` : '<div class="ph"></div>'}
       <div class="meta"><div class="t">${esc(t.title)}${t.explicit ? ' <span class="wd-badge">E</span>' : ''}</div><div class="s">${esc([t.artist, numbered ? '' : t.album, numbered ? '' : t.year].filter(Boolean).join(' · '))}</div></div>
       <span class="d">${fmtDur(t.duration)}</span>
       ${have ? '<span class="wd-badge wd-badge-green" title="Already in your library">In library</span>' : ''}
@@ -122,7 +124,7 @@
         <div class="hero"><img src="${esc(art(col.artworkUrl100))}" alt=""><div><div class="wd-small wd-muted">${esc(col.collectionType || 'Album')}</div><h2>${esc(col.collectionName)}</h2>
           <div class="wd-muted">${esc(col.artistName)} · ${esc((col.releaseDate || '').slice(0, 4))} · ${tracks.length} songs · ${Math.round(total / 60)} min</div>
           <div class="wd-row" style="margin-top:10px;gap:8px"><button class="wd-btn wd-btn-primary" data-alllist="1">Download album</button>${col.artistId ? `<button class="wd-btn" data-artist="${col.artistId}">More by ${esc(col.artistName)}</button>` : ''}</div></div></div>
-        <div class="rows">${tracks.map((t, i) => songRow(t, i, true).replace(`data-song="${i}"`, `data-listsong="${i}"`)).join('')}</div>`;
+        <div class="rows">${tracks.map((t, i) => songRow(t, i, true, 'list').replace(`data-song="${i}"`, `data-listsong="${i}"`)).join('')}</div>`;
     } catch (e) { $('results').innerHTML = `<div class="wd-error">${esc(e.message)}</div>`; }
   }
 
@@ -180,7 +182,7 @@
         const list = m[1] === 'track' ? [d] : (d.tracks?.data || []);
         res = {
           name: d.title, by: d.artist?.name || d.creator?.name || '', cover: d.cover_xl || d.picture_xl || d.album?.cover_xl,
-          tracks: list.map((t, i) => ({ title: t.title, artist: t.artist?.name, album: t.album?.title || d.title, albumArtist: m[1] === 'album' ? d.artist?.name : t.artist?.name, track: m[1] === 'album' ? i + 1 : null, trackCount: m[1] === 'album' ? list.length : null, year: (d.release_date || '').slice(0, 4), cover: t.album?.cover_xl || d.cover_xl || '', duration: t.duration, enrich: m[1] !== 'album' })),
+          tracks: list.map((t, i) => ({ title: t.title, artist: t.artist?.name, album: t.album?.title || d.title, albumArtist: m[1] === 'album' ? d.artist?.name : t.artist?.name, track: m[1] === 'album' ? i + 1 : null, trackCount: m[1] === 'album' ? list.length : null, year: (d.release_date || '').slice(0, 4), cover: t.album?.cover_xl || d.cover_xl || '', duration: t.duration, preview: t.preview || '', enrich: m[1] !== 'album' })),
           kind: 'catalog',
         };
       } else if ((m = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(album|playlist|track)\/([A-Za-z0-9]+)/))) {
@@ -216,10 +218,11 @@
       const draw = () => {
         $('linkResult').innerHTML = `<div class="wd-card"><div class="hero">${res.cover ? `<img src="${esc(res.cover)}" alt="" referrerpolicy="no-referrer">` : ''}<div><h2>${esc(res.name || 'Link')}</h2><div class="wd-muted">${esc(res.by || '')} · ${res.tracks.length} song${res.tracks.length === 1 ? '' : 's'}</div>
           <div class="wd-row" style="margin-top:10px;gap:8px"><button class="wd-btn wd-btn-primary" id="linkDl">Download ${picked.size}</button><button class="wd-btn wd-btn-sm" id="linkAll">All</button><button class="wd-btn wd-btn-sm" id="linkNone">None</button></div></div></div>
-          <div class="rows">${res.tracks.map((t, i) => `<label class="row"><input type="checkbox" data-pick="${i}" ${picked.has(i) ? 'checked' : ''}><span class="n">${i + 1}</span><div class="meta"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist || '')}</div></div><span class="d">${fmtDur(t.duration)}</span></label>`).join('')}</div></div>`;
+          <div class="rows">${res.tracks.map((t, i) => `<label class="row" data-row="list:${i}"><input type="checkbox" data-pick="${i}" ${picked.has(i) ? 'checked' : ''}>${playBtn('list', i)}<span class="n">${i + 1}</span><div class="meta"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist || '')}</div></div><span class="d">${fmtDur(t.duration)}</span></label>`).join('')}</div></div>`;
         $('linkDl').onclick = async () => { await addToQueue(res.tracks.filter((_, i) => picked.has(i)).map((t) => ({ ...t, kind: res.kind }))); $('linkResult').innerHTML = ''; $('link').value = ''; };
         $('linkAll').onclick = () => { res.tracks.forEach((_, i) => picked.add(i)); draw(); };
         $('linkNone').onclick = () => { picked.clear(); draw(); };
+        markPlaying();
         $('linkResult').querySelectorAll('[data-pick]').forEach((c) => { c.onchange = () => { c.checked ? picked.add(+c.dataset.pick) : picked.delete(+c.dataset.pick); $('linkDl').textContent = `Download ${picked.size}`; }; });
       };
       draw();
@@ -609,6 +612,7 @@
   let history = [];
   $('searchForm').onsubmit = (e) => { e.preventDefault(); const q = $('q').value.trim(); if (q) { history.push({ q }); search(q); } };
   $('results').addEventListener('click', async (e) => {
+    if (onPlayClick(e)) return;
     const el = e.target.closest('[data-song],[data-listsong],[data-allsongs],[data-alllist],[data-album],[data-artist],[data-back],[data-disco]');
     if (!el) return;
     const d = el.dataset;
@@ -628,6 +632,7 @@
       if (prev.artist) return openArtist(prev.artist);
     }
   });
+  $('linkResult').addEventListener('click', (e) => onPlayClick(e));
   $('linkForm').onsubmit = (e) => { e.preventDefault(); const u = $('link').value.trim(); if (/^https?:\/\//.test(u)) readLink(u); else wd.ui.toast('Paste a full link', 'error'); };
   $('btnImport').onclick = async () => {
     let files;
@@ -640,7 +645,7 @@
       if (!list.length) return wd.ui.toast('No songs found in that file', 'error');
       lastList = list;
       $('linkResult').innerHTML = `<div class="wd-card"><div class="wd-row"><div class="wd-grow"><h2>${esc(f.name)}</h2><div class="wd-muted">${list.length} songs · tags and covers are looked up in the catalog</div></div><button class="wd-btn wd-btn-primary" id="impGo">Download all</button></div>
-        <div class="rows" style="margin-top:10px">${list.slice(0, 200).map((t, i) => `<div class="row"><span class="n">${i + 1}</span><div class="meta"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist || '')}</div></div></div>`).join('')}${list.length > 200 ? `<div class="wd-small wd-muted">…and ${list.length - 200} more</div>` : ''}</div></div>`;
+        <div class="rows" style="margin-top:10px">${list.slice(0, 200).map((t, i) => `<div class="row" data-row="list:${i}">${playBtn('list', i)}<span class="n">${i + 1}</span><div class="meta"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist || '')}</div></div></div>`).join('')}${list.length > 200 ? `<div class="wd-small wd-muted">…and ${list.length - 200} more</div>` : ''}</div></div>`;
       $('impGo').onclick = async () => { await addToQueue(list.map((t) => ({ ...t, kind: 'catalog', enrich: true }))); $('linkResult').innerHTML = ''; };
     } catch (err) { wd.ui.toast(err.message, 'error'); }
   };
@@ -660,6 +665,121 @@
   for (const [id, key] of [['sFormat', 'format'], ['sQuality', 'quality'], ['sFolders', 'folders'], ['sLyrics', 'lyrics'], ['sCountry', 'country'], ['sConc', 'conc'], ['sCover', 'cover'], ['sSkipDupes', 'skipDupes'], ['sRemote', 'remote']]) {
     $(id).onchange = (e) => { S[key] = e.target.type === 'checkbox' ? e.target.checked : key === 'conc' ? Number(e.target.value) : e.target.value; saveSettings(); if (key === 'conc') pump(); };
   }
+
+
+  // ------------------------------------------------------------ listen first
+  // A song can be played before it is downloaded: the catalog's 30-second preview starts at
+  // once, and "Full song" streams the exact recording yt-dlp would download (so a wrong match
+  // shows up before it is saved). Downloading afterwards keeps that recording.
+  const P = { track: null, mode: '', full: new Map() };
+  const audio = $('pAudio');
+  const listOf = (name) => (name === 'songs' ? lastSongs : lastList);
+  function onPlayClick(e) {
+    const b = e.target.closest('[data-play]');
+    if (!b) return false;
+    e.preventDefault(); e.stopPropagation();
+    const [list, i] = b.dataset.play.split(':');
+    const t = listOf(list)[+i];
+    if (!t) return true;
+    if (P.track === t) { audio.paused ? audio.play() : audio.pause(); return true; }
+    playTrack(t, b.dataset.play);
+    return true;
+  }
+  async function playTrack(t, ref) {
+    P.track = t; P.ref = ref;
+    $('player').hidden = false; document.body.classList.add('has-player');
+    $('pArt').src = t.cover ? art(t.cover, 100) : '';
+    $('pTitle').textContent = t.title || 'Untitled';
+    $('pDl').disabled = false; $('pDl').textContent = 'Download';
+    const cached = P.full.get(keyOf(t));
+    if (cached) return startFull(t, cached);
+    if (t.preview) return start(t.preview, 'preview', `${t.artist || ''} · 30-second preview`);
+    await playFull();
+  }
+  function start(src, mode, sub) {
+    P.mode = mode;
+    $('pSub').textContent = sub;
+    $('pFull').hidden = mode === 'full';
+    audio.src = src;
+    audio.play().catch((err) => { if (err.name !== 'AbortError') setSub(`Could not play: ${err.message}`); });
+    markPlaying();
+  }
+  const setSub = (s) => ($('pSub').textContent = s);
+  function startFull(t, r) { start(r.stream, 'full', `${t.artist || ''} · full song${r.title ? ` · ${r.title}` : ''}`); }
+  async function playFull() {
+    const t = P.track;
+    if (!t) return;
+    if (!toolsReady) {
+      setSub(supported ? 'Full songs need the one-time setup (yt-dlp) first' : 'Only the preview can play on this device');
+      $('pFull').hidden = true;
+      if (!t.preview) { audio.removeAttribute('src'); markPlaying(); }
+      return;
+    }
+    audio.pause();
+    setSub('Finding the full song…');
+    $('pFull').disabled = true;
+    try {
+      let url = t.url || t.matchUrl, title = '', candidates = null;
+      if (!url) {
+        candidates = await findMatch(t);
+        if (!candidates[0] || candidates[0].score < 10) throw new Error('No matching recording found');
+        url = candidates[0].url; title = candidates[0].title;
+      }
+      // m4a/AAC plays in every web view (Opus/WebM does not in Safari's).
+      const task = await runTool('yt-dlp', ['-g', '--no-playlist', '--no-warnings', '-f', 'ba[ext=m4a]/ba[acodec^=mp4a]/ba/b', '--', url]);
+      const stream = task.lines.find((l) => /^https?:\/\//.test(l.trim()));
+      if (task.status !== 'done' || !stream) throw new Error((task.lines.filter((l) => l.startsWith('ERROR')).pop() || 'Could not stream this song').replace(/^ERROR:\s*/, ''));
+      const r = { stream: stream.trim(), url, title, candidates };
+      P.full.set(keyOf(t), r);
+      if (P.track === t) startFull(t, r);
+    } catch (err) {
+      if (P.track === t) setSub(err.message);
+    } finally { $('pFull').disabled = false; }
+  }
+  function markPlaying() {
+    document.querySelectorAll('.row.playing').forEach((r) => r.classList.remove('playing'));
+    document.querySelectorAll('.play.on:not(#pPlay)').forEach((b) => { b.classList.remove('on'); b.textContent = '▶'; });
+    if (!P.ref || $('player').hidden) return;
+    const [ln, li] = P.ref.split(':');
+    if (listOf(ln)[+li] !== P.track) return; // the list was replaced by a new search
+    document.querySelectorAll(`[data-row="${P.ref}"]`).forEach((r) => r.classList.add('playing'));
+    const playing = !audio.paused;
+    document.querySelectorAll(`[data-play="${P.ref}"]`).forEach((b) => { b.classList.toggle('on', playing); b.textContent = playing ? '⏸' : '▶'; });
+  }
+  const fmtT = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
+  audio.addEventListener('timeupdate', () => {
+    $('pCur').textContent = fmtT(audio.currentTime);
+    $('pDur').textContent = fmtT(audio.duration);
+    if (!seeking && audio.duration) $('pSeek').value = String(Math.round((audio.currentTime / audio.duration) * 1000));
+  });
+  for (const ev of ['play', 'pause', 'ended']) audio.addEventListener(ev, () => { $('pPlay').textContent = audio.paused ? '▶' : '⏸'; $('pPlay').classList.toggle('on', !audio.paused); markPlaying(); });
+  audio.addEventListener('ended', () => { if (P.mode === 'preview') setSub(`${P.track?.artist || ''} · preview ended · play the full song?`); });
+  audio.addEventListener('error', () => {
+    if (!P.track || !audio.getAttribute('src')) return;
+    // A stream link can expire; fetch a fresh one once.
+    if (P.mode === 'full' && !P.retried) { P.retried = true; P.full.delete(keyOf(P.track)); return playFull(); }
+    setSub('This audio could not be played here');
+  });
+  let seeking = false;
+  for (const id of ['results', 'linkResult']) new MutationObserver(markPlaying).observe($(id), { childList: true });
+  $('pSeek').oninput = () => { seeking = true; if (audio.duration) $('pCur').textContent = fmtT((audio.duration * $('pSeek').value) / 1000); };
+  $('pSeek').onchange = () => { if (audio.duration) audio.currentTime = (audio.duration * $('pSeek').value) / 1000; seeking = false; };
+  $('pPlay').onclick = () => { if (!audio.getAttribute('src')) return playFull(); audio.paused ? audio.play() : audio.pause(); };
+  $('pFull').onclick = () => { P.retried = false; playFull(); };
+  $('pClose').onclick = () => { audio.pause(); audio.removeAttribute('src'); P.track = null; P.ref = null; $('player').hidden = true; document.body.classList.remove('has-player'); markPlaying(); };
+  $('pDl').onclick = async () => {
+    const t = P.track;
+    if (!t) return;
+    const r = P.full.get(keyOf(t));
+    const kind = t.url ? 'url' : 'catalog';
+    // Keep the recording that was listened to.
+    await addToQueue([{ ...t, kind, ...(r && !t.url ? { matchUrl: r.url, matchTitle: r.title, candidates: (r.candidates || []).slice(0, 8) } : {}) }]);
+    $('pDl').textContent = 'Added'; $('pDl').disabled = true;
+  };
+  document.addEventListener('keydown', (e) => {
+    if ($('player').hidden || e.target.closest('input,textarea,select,button') || document.querySelector('dialog[open]')) return;
+    if (e.code === 'Space') { e.preventDefault(); $('pPlay').click(); }
+  });
 
   // ------------------------------------------------------------------ init
   (async () => {

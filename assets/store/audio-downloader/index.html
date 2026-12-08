@@ -44,6 +44,21 @@
     .setup-tool + .setup-tool { margin-top: 10px; }
     @media (max-width: 560px) { .wd-app { position: relative; } #btnSettings { position: absolute; top: 14px; right: 14px; } .hero img { width: 120px; height: 120px; } .top .wd-tabs { margin-left: 0; } }
     .count { font: 600 11px var(--wd-mono); background: var(--wd-accent); color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+    .play { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--wd-border); background: var(--wd-surface-2); color: var(--wd-text); cursor: pointer; flex: none; display: grid; place-items: center; font-size: 13px; padding: 0; }
+    .play:hover { border-color: var(--wd-accent); color: var(--wd-accent); }
+    .play.on { background: var(--wd-accent); border-color: var(--wd-accent); color: #fff; }
+    .row.playing { background: rgba(var(--wd-accent-rgb), .12); }
+    body.has-player .wd-app { padding-bottom: 120px; }
+    #player { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; width: min(920px, calc(100vw - 24px)); z-index: 50; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; background: var(--wd-surface); border: 1px solid var(--wd-border); box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+    #player[hidden] { display: none; }
+    #player img { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; flex: none; background: var(--wd-surface-2); }
+    #player .meta { flex: 1; min-width: 0; }
+    #player .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #player .s { font-size: 12px; color: var(--wd-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #player .seek { display: flex; align-items: center; gap: 8px; font: 11px var(--wd-mono); color: var(--wd-muted); margin-top: 4px; }
+    #player input[type=range] { flex: 1; accent-color: var(--wd-accent); height: 4px; }
+    #pPlay { width: 42px; height: 42px; font-size: 16px; }
+    @media (max-width: 560px) { #player { flex-wrap: wrap; gap: 8px; } #player .meta { flex-basis: calc(100% - 110px); } #player .acts { width: 100%; justify-content: flex-end; } }
   </style>
 </head>
 <body>
@@ -151,6 +166,22 @@
     <div class="rows" id="mList"></div>
     <div class="wd-row" style="justify-content:flex-end;margin-top:12px"><button class="wd-btn" id="mCancel">Cancel</button></div>
   </dialog>
+
+  <div id="player" hidden>
+    <img id="pArt" alt="">
+    <button class="play on" id="pPlay" title="Play / pause (space)">⏸</button>
+    <div class="meta">
+      <div class="t" id="pTitle"></div>
+      <div class="s" id="pSub"></div>
+      <div class="seek"><span id="pCur">0:00</span><input type="range" id="pSeek" min="0" max="1000" value="0"><span id="pDur">0:00</span></div>
+    </div>
+    <div class="wd-row acts" style="gap:6px;flex:none">
+      <button class="wd-btn wd-btn-sm" id="pFull" title="Stream the recording that would be downloaded">Full song</button>
+      <button class="wd-btn wd-btn-sm wd-btn-primary" id="pDl">Download</button>
+      <button class="wd-btn wd-btn-sm wd-btn-ghost" id="pClose" title="Close">✕</button>
+    </div>
+    <audio id="pAudio" preload="auto"></audio>
+  </div>
 
   <script src="app.js"></script>
 </body>

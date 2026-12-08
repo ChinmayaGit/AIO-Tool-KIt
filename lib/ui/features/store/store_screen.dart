@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -18,6 +19,105 @@ import 'extension_builder_sheet.dart';
 
 enum _StoreView { grid, list, icons }
 
+enum _StoreTab {
+  all('All'),
+  essentials('Essentials'),
+  discover('Discover'),
+  connectExplore('Connect & Explore'),
+  comingSoon('Coming Soon');
+
+  final String label;
+  const _StoreTab(this.label);
+}
+
+class _TabSection {
+  final String title;
+  final List<String> appIds;
+  const _TabSection(this.title, this.appIds);
+}
+
+const _essentialsSections = [
+  _TabSection('Utilities', [
+    'pdf-toolkit',
+    'image-converter',
+    'zip-tool',
+    'camscanner',
+    'ocr-scanner',
+    'font-converter',
+    'equation-image',
+    'model-converter',
+    'password-vault',
+    'compass',
+  ]),
+  _TabSection('Productivity', [
+    'notes',
+    'resume-builder',
+    'bills-tracker',
+    'cards-insurance',
+    'bookings',
+    'invoice-generator',
+    'workout',
+    'health',
+  ]),
+  _TabSection('Development', [
+    'developer-toolkit',
+    'api-client',
+    'terminal',
+    'database-studio',
+    'alpine-host',
+  ]),
+];
+
+const _discoverSections = [
+  _TabSection('Creative', [
+    'video-toolkit',
+    'audio-converter',
+  ]),
+  _TabSection('Entertainment', [
+    'music',
+    'video-player',
+    'iptv',
+    'radio',
+    'movies',
+    'books',
+    'manga',
+    'vedas',
+  ]),
+  _TabSection('Games', [
+    'chess',
+    'tic-tac-toe',
+    'game-2048',
+    'flash-player',
+    'games',
+    'free-games',
+    'game-prices',
+  ]),
+];
+
+const _connectExploreSections = [
+  _TabSection('Connectivity', [
+    'calls',
+    'messages',
+    'nearby-share',
+    'screen-share',
+    'clipboard-sync',
+    'file-transfer',
+    'network-monitor',
+  ]),
+  _TabSection('Shopping & Finance', [
+    'price-tracker',
+    'free-apps',
+  ]),
+  _TabSection('Downloads', [
+    'media-downloader',
+    'audio-downloader',
+    'torrent-downloader',
+  ]),
+  _TabSection('Monitoring', [
+    'ticket-watcher',
+  ]),
+];
+
 class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key});
 
@@ -28,7 +128,7 @@ class StoreScreen extends StatefulWidget {
 class _StoreScreenState extends State<StoreScreen> {
   String _query = '';
   String? _category;
-  bool _essentialOnly = false;
+  _StoreTab _tab = _StoreTab.all;
 
   /// Most recent install/update, surfaced in the app bar instead of a sticky snackbar.
   InstalledApp? _recent;
@@ -40,7 +140,13 @@ class _StoreScreenState extends State<StoreScreen> {
     super.initState();
     final settings = context.read<SettingsService>();
     _category = settings.ui<String>('store.category');
-    _essentialOnly = settings.ui<bool>('store.essential') ?? false;
+    final savedTab = settings.ui<String>('store.tab');
+    if (savedTab != null) {
+      _tab = _StoreTab.values.firstWhere(
+        (t) => t.name == savedTab,
+        orElse: () => _StoreTab.all,
+      );
+    }
   }
 
   void _setCategory(String? c) {
@@ -48,9 +154,14 @@ class _StoreScreenState extends State<StoreScreen> {
     context.read<SettingsService>().setUi('store.category', c);
   }
 
-  void _setEssential(bool v) {
-    setState(() => _essentialOnly = v);
-    context.read<SettingsService>().setUi('store.essential', v ? true : null);
+  void _setTab(_StoreTab t) {
+    setState(() {
+      _tab = t;
+      if (_category != null) _category = null;
+    });
+    final settings = context.read<SettingsService>();
+    settings.setUi('store.tab', t == _StoreTab.all ? null : t.name);
+    settings.setUi('store.category', null);
   }
 
   @override
@@ -87,18 +198,22 @@ class _StoreScreenState extends State<StoreScreen> {
     // List view is always vertical, so it never needs squeezing.
     final squeeze = settings.storeSqueeze || view == _StoreView.list;
     final installed = {for (final a in catalog.apps) a.id: a};
-    final browsing = _category == null && _query.isEmpty && !_essentialOnly;
+    final browsingAll =
+        _tab == _StoreTab.all && _category == null && _query.isEmpty;
+
+    bool matchesQuery(StoreEntry e) {
+      if (_query.isEmpty) return true;
+      final q = _query.toLowerCase();
+      final m = e.manifest;
+      return m.name.toLowerCase().contains(q) ||
+          m.description.toLowerCase().contains(q) ||
+          m.category.toLowerCase().contains(q);
+    }
 
     final entries =
         store.entries.where((e) {
-          final m = e.manifest;
-          if (_essentialOnly && !e.essential) return false;
-          if (_category != null && m.category != _category) return false;
-          if (_query.isEmpty) return true;
-          final q = _query.toLowerCase();
-          return m.name.toLowerCase().contains(q) ||
-              m.description.toLowerCase().contains(q) ||
-              m.category.toLowerCase().contains(q);
+          if (_category != null && e.manifest.category != _category) return false;
+          return matchesQuery(e);
         }).toList()..sort((a, b) {
           if (a.featured != b.featured) return a.featured ? -1 : 1;
           return a.manifest.name.compareTo(b.manifest.name);
@@ -160,66 +275,44 @@ class _StoreScreenState extends State<StoreScreen> {
         .toList();
 
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: store.refresh,
-        child: CustomScrollView(
-          slivers: [
-            _appBar(
-              context,
-              view: view,
-              squeeze: settings.storeSqueeze,
-              settings: settings,
-              updates: updates,
-              store: store,
-              catalog: catalog,
-            ),
-            SliverToBoxAdapter(
-              child: _Hero(
-                appCount: store.entries.length,
-                categoryCount: store.categories.length,
-                installedCount: mine.length,
-                query: _query,
-                onSearch: (v) => setState(() => _query = v.trim()),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    FilterChip(
-                      selected: !_essentialOnly,
-                      label: Text('All Apps (${store.entries.length})'),
-                      selectedColor: WebDeckTheme.primary.withValues(
-                        alpha: 0.3,
-                      ),
-                      showCheckmark: false,
-                      onSelected: (_) => _setEssential(false),
-                    ),
-                    FilterChip(
-                      selected: _essentialOnly,
-                      label: Text(
-                        '★ Essential (${store.entries.where((e) => e.essential).length})',
-                      ),
-                      selectedColor: WebDeckTheme.accentGreen.withValues(
-                        alpha: 0.3,
-                      ),
-                      showCheckmark: false,
-                      onSelected: (_) => _setEssential(true),
-                    ),
-                    if (_category != null)
-                      Chip(
-                        label: Text('Category: $_category'),
-                        onDeleted: () => _setCategory(null),
-                        deleteIcon: const Icon(Icons.close, size: 14),
-                      ),
-                  ],
+      body: Stack(
+        children: [
+          RefreshIndicator(
+            onRefresh: store.refresh,
+            child: CustomScrollView(
+              slivers: [
+                _appBar(
+                  context,
+                  view: view,
+                  squeeze: settings.storeSqueeze,
+                  settings: settings,
+                  updates: updates,
+                  store: store,
+                  catalog: catalog,
                 ),
-              ),
-            ),
+                SliverToBoxAdapter(
+                  child: _Hero(
+                    appCount: store.entries.length,
+                    categoryCount: store.categories.length,
+                    installedCount: mine.length,
+                    query: _query,
+                    onSearch: (v) => setState(() => _query = v.trim()),
+                  ),
+                ),
+                if (_category != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Chip(
+                          label: Text('Category: $_category'),
+                          onDeleted: () => _setCategory(null),
+                          deleteIcon: const Icon(Icons.close, size: 14),
+                        ),
+                      ),
+                    ),
+                  ),
             for (final err in store.catalogErrors.entries)
               SliverToBoxAdapter(
                 child: Padding(
@@ -237,7 +330,7 @@ class _StoreScreenState extends State<StoreScreen> {
               const SliverFillRemaining(
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (browsing) ...[
+            else if (browsingAll) ...[
               // ---- Browse: categories, featured, rows per category, coming soon.
               // Categories: one row of icon + name pills (never squeezed).
               const SliverToBoxAdapter(child: SizedBox(height: 14)),
@@ -313,8 +406,120 @@ class _StoreScreenState extends State<StoreScreen> {
                 ),
               ],
               const SliverToBoxAdapter(child: SizedBox(height: 40)),
+            ] else if (_category == null && _tab == _StoreTab.comingSoon) ...[
+              ...() {
+                final q = _query.toLowerCase();
+                final filteredUpcoming = _query.isEmpty
+                    ? store.upcoming
+                    : store.upcoming
+                          .where(
+                            (u) =>
+                                u.name.toLowerCase().contains(q) ||
+                                u.category.toLowerCase().contains(q) ||
+                                u.description.toLowerCase().contains(q),
+                          )
+                          .toList();
+                if (filteredUpcoming.isEmpty) {
+                  return <Widget>[
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Text(
+                          _query.isEmpty
+                              ? 'No upcoming apps right now.'
+                              : 'No upcoming apps match.',
+                          style: const TextStyle(
+                            color: WebDeckTheme.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ];
+                }
+                return <Widget>[
+                  _sectionTitle(
+                    'Coming soon',
+                    trailing: '${filteredUpcoming.length} in development',
+                  ),
+                  _row(
+                    [
+                      for (final u in filteredUpcoming)
+                        _UpcomingTile(upcoming: u),
+                    ],
+                    (250, 150),
+                    squeeze: true,
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                ];
+              }(),
+            ] else if (_category == null &&
+                (_tab == _StoreTab.essentials ||
+                    _tab == _StoreTab.discover ||
+                    _tab == _StoreTab.connectExplore)) ...[
+              ...() {
+                final byId = {for (final e in store.entries) e.id: e};
+                final sections = switch (_tab) {
+                  _StoreTab.essentials => _essentialsSections,
+                  _StoreTab.discover => _discoverSections,
+                  _StoreTab.connectExplore => _connectExploreSections,
+                  _ => const <_TabSection>[],
+                };
+                final slivers = <Widget>[];
+                if (_tab == _StoreTab.essentials && _query.isEmpty) {
+                  slivers.add(
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
+                        child: Text(
+                          'Core apps',
+                          style: TextStyle(
+                            color: WebDeckTheme.textSecondary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                for (final sec in sections) {
+                  final secEntries = [
+                    for (final id in sec.appIds)
+                      if (byId[id] != null && matchesQuery(byId[id]!))
+                        byId[id]!,
+                  ];
+                  if (secEntries.isEmpty) continue;
+                  slivers.add(
+                    _sectionTitle(
+                      sec.title,
+                      trailing:
+                          '${secEntries.length} app${secEntries.length == 1 ? '' : 's'}',
+                    ),
+                  );
+                  slivers.add(section([for (final e in secEntries) item(e)]));
+                }
+                if (slivers.isEmpty ||
+                    (_tab == _StoreTab.essentials &&
+                        _query.isEmpty &&
+                        slivers.length == 1)) {
+                  return <Widget>[
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Text(
+                          'No apps match.',
+                          style: TextStyle(color: WebDeckTheme.textSecondary),
+                        ),
+                      ),
+                    ),
+                  ];
+                }
+                slivers.add(const SliverToBoxAdapter(child: SizedBox(height: 40)));
+                return slivers;
+              }(),
             ] else ...[
-              // ---- Filtered: a category or a search.
+              // ---- Filtered: a category or a search in All.
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 14, 20, 4),
@@ -325,7 +530,6 @@ class _StoreScreenState extends State<StoreScreen> {
                         onPressed: () {
                           setState(() => _query = '');
                           _setCategory(null);
-                          _setEssential(false);
                         },
                         icon: const Icon(Icons.arrow_back),
                       ),
@@ -339,10 +543,7 @@ class _StoreScreenState extends State<StoreScreen> {
                       ],
                       Expanded(
                         child: Text(
-                          _category ??
-                              (_query.isEmpty
-                                  ? 'Essential apps'
-                                  : 'Results for “$_query”'),
+                          _category ?? 'Results for “$_query”',
                           style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
@@ -381,8 +582,25 @@ class _StoreScreenState extends State<StoreScreen> {
                 const SliverToBoxAdapter(child: SizedBox(height: 32)),
               ],
             ],
-          ],
-        ),
+                const SliverToBoxAdapter(child: SizedBox(height: 96)),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 16,
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: _FloatingStoreTabs(
+                  selected: _tab,
+                  onSelected: _setTab,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -487,8 +705,10 @@ class _StoreScreenState extends State<StoreScreen> {
 
     return SliverAppBar(
       pinned: true,
-      backgroundColor: WebDeckTheme.bar,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      elevation: 0,
       titleSpacing: 16,
       title: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1266,69 +1486,75 @@ class _HeroState extends State<_Hero> {
 
   @override
   Widget build(BuildContext context) {
-    final narrow = MediaQuery.sizeOf(context).width < 600;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      padding: EdgeInsets.fromLTRB(narrow ? 18 : 28, 22, narrow ? 18 : 28, 22),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF7A2E12), Color(0xFFD9541F), Color(0xFFF59E0B)],
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Row(
         children: [
-          Text(
-            'Free tools that run right on your device. No accounts, no servers, your files stay yours.',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.9),
-              height: 1.4,
+          Expanded(
+            child: TextField(
+              controller: _controller,
+              onChanged: widget.onSearch,
+              style: const TextStyle(
+                color: WebDeckTheme.textPrimary,
+                fontSize: 14,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Search apps: PDF, music, downloader, tracker…',
+                hintStyle: const TextStyle(color: WebDeckTheme.textSecondary),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: WebDeckTheme.textSecondary,
+                ),
+                suffixIcon: widget.query.isNotEmpty
+                    ? IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(
+                          Icons.close,
+                          size: 18,
+                          color: WebDeckTheme.textSecondary,
+                        ),
+                        onPressed: () {
+                          _controller.clear();
+                          widget.onSearch('');
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: WebDeckTheme.surfaceSubtle,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: WebDeckTheme.glassBorder),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: WebDeckTheme.glassBorder),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: WebDeckTheme.primary),
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _pill(Icons.apps, '${widget.appCount} apps'),
-              _pill(
-                Icons.category_outlined,
-                '${widget.categoryCount} categories',
+          const SizedBox(width: 8),
+          Container(
+            decoration: BoxDecoration(
+              color: WebDeckTheme.surfaceSubtle,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: WebDeckTheme.glassBorder),
+            ),
+            child: IconButton(
+              tooltip: 'Store info',
+              icon: const Icon(
+                Icons.info_outline_rounded,
+                color: WebDeckTheme.textSecondary,
               ),
-              _pill(
-                Icons.check_circle_outline,
-                '${widget.installedCount} installed',
-              ),
-              _pill(Icons.wifi_off, 'Works offline'),
-            ],
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _controller,
-            onChanged: widget.onSearch,
-            style: const TextStyle(color: Colors.black87),
-            decoration: InputDecoration(
-              hintText: 'Search apps: PDF, music, downloader, tracker…',
-              hintStyle: const TextStyle(color: Colors.black45),
-              prefixIcon: const Icon(Icons.search, color: Colors.black54),
-              filled: true,
-              fillColor: Colors.white,
-              isDense: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
+              onPressed: () => _showInfo(context),
             ),
           ),
         ],
@@ -1336,21 +1562,73 @@ class _HeroState extends State<_Hero> {
     );
   }
 
+  void _showInfo(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.storefront, color: WebDeckTheme.primary, size: 22),
+            SizedBox(width: 10),
+            Text('${WebDeckTheme.appName} Store'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Free tools that run right on your device. No accounts, no servers, your files stay yours.',
+              style: TextStyle(
+                color: WebDeckTheme.textSecondary,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _pill(Icons.apps, '${widget.appCount} apps'),
+                _pill(
+                  Icons.category_outlined,
+                  '${widget.categoryCount} categories',
+                ),
+                _pill(
+                  Icons.check_circle_outline,
+                  '${widget.installedCount} installed',
+                ),
+                _pill(Icons.wifi_off, 'Works offline'),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _pill(IconData icon, String text) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.18),
+      color: WebDeckTheme.glassStrong,
       borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: WebDeckTheme.glassBorder),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: Colors.white),
+        Icon(icon, size: 14, color: WebDeckTheme.primary),
         const SizedBox(width: 6),
         Text(
           text,
           style: const TextStyle(
-            color: Colors.white,
+            color: WebDeckTheme.textPrimary,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
@@ -1388,6 +1666,7 @@ class _CategoryPill extends StatelessWidget {
                 glyph: category.icon,
                 color: category.color,
                 size: 26,
+                circle: true,
               ),
               const SizedBox(width: 8),
               Text(
@@ -2305,6 +2584,112 @@ class _UpstreamRow extends StatelessWidget {
               onPressed: () => launchUrl(Uri.parse(s.releaseUrl!), mode: LaunchMode.externalApplication),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _FloatingStoreTabs extends StatelessWidget {
+  final _StoreTab selected;
+  final ValueChanged<_StoreTab> onSelected;
+
+  const _FloatingStoreTabs({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.45),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: WebDeckTheme.surfaceSubtle.withValues(alpha: 0.9),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.12),
+              ),
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final tab in _StoreTab.values)
+                    _TabPill(
+                      label: tab.label,
+                      selected: tab == selected,
+                      onTap: () => onSelected(tab),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _TabPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? WebDeckTheme.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: WebDeckTheme.primary.withValues(alpha: 0.35),
+                      blurRadius: 12,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? Colors.white : WebDeckTheme.textSecondary,
+              fontSize: 13.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              letterSpacing: 0.1,
+            ),
+          ),
+        ),
       ),
     );
   }
