@@ -1,8 +1,8 @@
 {
   "id": "manga",
   "name": "Manga & Comic Reader",
-  "version": "2.0.0",
-  "description": "Read manga and comics: browse MangaDex with tag filters, your own Komga server, or CBZ files and image folders on this device. Library with categories, new-chapter updates, history, chapter downloads for offline reading, AniList tracking, backup and restore. Reader with right-to-left, left-to-right, vertical and webtoon modes, double pages and per-series settings.",
+  "version": "2.2.1",
+  "description": "Read manga and comics: browse MangaDex with tag filters, the Internet Archive comics collection (CBZ, CBR, CB7 and PDF issues), your own Komga server, Mihon extensions such as the keiyoushi repository through a Suwayomi server (Toolkit can install and run one for you on a computer), or CBZ files and image folders on this device. Library with categories, new-chapter updates, history, chapter downloads for offline reading, AniList tracking, backup and restore. Reader with right-to-left, left-to-right, vertical and webtoon modes, double pages and per-series settings.",
   "category": "Books",
   "icon": "manga",
   "color": "#F43F5E",
@@ -10,7 +10,8 @@
     "net",
     "files",
     "notify",
-    "localnet"
+    "localnet",
+    "tools"
   ],
   "essential": false,
   "author": "WebDeck",

@@ -78,6 +78,8 @@ class FeedsScreen extends StatefulWidget {
 class _FeedsScreenState extends State<FeedsScreen> {
   String _selectedCategory = 'All';
   String _query = '';
+  String _view = 'full'; // full | grid | list
+  String _textPos = 'auto'; // auto | left | right | bottom
   final Set<String> _bookmarked = {};
   final Set<String> _expanded = {};
 
@@ -94,6 +96,8 @@ class _FeedsScreenState extends State<FeedsScreen> {
     super.initState();
     final settings = context.read<SettingsService>();
     _selectedCategory = settings.ui<String>('feeds.category') ?? 'All';
+    _view = settings.ui<String>('feeds.view') ?? 'full';
+    _textPos = settings.ui<String>('feeds.textPos') ?? 'auto';
     _bookmarked.addAll(
       (settings.ui<List>('feeds.saved') ?? const []).cast<String>(),
     );
@@ -382,6 +386,7 @@ class _FeedsScreenState extends State<FeedsScreen> {
                       ],
                     ),
                   ),
+                  _viewMenu(),
                   if (_loading)
                     const SizedBox(
                       width: 18,
@@ -545,281 +550,8 @@ class _FeedsScreenState extends State<FeedsScreen> {
                           ),
                         ],
                       )
-                    : ListView.separated(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.all(20),
-                        itemCount: filtered.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 14),
-                        itemBuilder: (ctx, i) {
-                          final item = filtered[i];
-                          final isBookmarked = _bookmarked.contains(item.id);
-                          final isExpanded = _expanded.contains(item.id);
-
-                          return Container(
-                            decoration: BoxDecoration(
-                              color: WebDeckTheme.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: WebDeckTheme.border),
-                            ),
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (item.imageUrl != null &&
-                                    item.imageUrl!.isNotEmpty)
-                                  _FeedMedia(
-                                    item: item,
-                                    onOpen: () => _open(item),
-                                  ),
-                                // Source & Category & Level
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: WebDeckTheme.primary.withValues(
-                                          alpha: 0.15,
-                                        ),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        item.category,
-                                        style: const TextStyle(
-                                          color: WebDeckTheme.primary,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: WebDeckTheme.surfaceSubtle,
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(
-                                          color: WebDeckTheme.border,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        item.level,
-                                        style: const TextStyle(
-                                          color: WebDeckTheme.textSecondary,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    Text(
-                                      '${item.readTime} · ${item.date}',
-                                      style: const TextStyle(
-                                        color: WebDeckTheme.textSecondary,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-
-                                // Title
-                                GestureDetector(
-                                  onTap: () => _open(item),
-                                  child: Text(
-                                    item.title,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: WebDeckTheme.textPrimary,
-                                      height: 1.35,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-
-                                // Source
-                                Text(
-                                  'Source: ${item.source}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: WebDeckTheme.textSecondary,
-                                    fontStyle: FontStyle.italic,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-
-                                // Summary
-                                Text(
-                                  item.summary,
-                                  maxLines: isExpanded ? null : 4,
-                                  overflow: isExpanded
-                                      ? null
-                                      : TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: WebDeckTheme.textSecondary,
-                                    height: 1.45,
-                                  ),
-                                ),
-
-                                // Key Takeaways expandable
-                                if (isExpanded &&
-                                    item.takeaways.isNotEmpty) ...[
-                                  const SizedBox(height: 12),
-                                  Container(
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: WebDeckTheme.surfaceSubtle,
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: WebDeckTheme.border,
-                                      ),
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Row(
-                                          children: [
-                                            Icon(
-                                              Icons.lightbulb_outline,
-                                              size: 15,
-                                              color: WebDeckTheme.accentGreen,
-                                            ),
-                                            SizedBox(width: 6),
-                                            Text(
-                                              'Key Learnings & Takeaways:',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w700,
-                                                color: WebDeckTheme.textPrimary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                        for (final point in item.takeaways)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              bottom: 6,
-                                            ),
-                                            child: Row(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                const Text(
-                                                  '• ',
-                                                  style: TextStyle(
-                                                    color: WebDeckTheme.primary,
-                                                  ),
-                                                ),
-                                                Expanded(
-                                                  child: Text(
-                                                    point,
-                                                    style: const TextStyle(
-                                                      fontSize: 12,
-                                                      color: WebDeckTheme
-                                                          .textPrimary,
-                                                      height: 1.4,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-
-                                const SizedBox(height: 12),
-
-                                // Action Buttons
-                                Row(
-                                  children: [
-                                    if (item.takeaways.isEmpty)
-                                      TextButton.icon(
-                                        icon: Icon(
-                                          item.isVideo
-                                              ? Icons.play_circle_outline
-                                              : Icons.article_outlined,
-                                          size: 16,
-                                        ),
-                                        label: Text(
-                                          item.isVideo ? 'Watch' : 'Read',
-                                        ),
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: WebDeckTheme.primary,
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                        onPressed: () => _open(item),
-                                      )
-                                    else
-                                      TextButton.icon(
-                                        icon: Icon(
-                                          isExpanded
-                                              ? Icons.expand_less
-                                              : Icons.expand_more,
-                                          size: 16,
-                                        ),
-                                        label: Text(
-                                          isExpanded
-                                              ? 'Hide Notes'
-                                              : 'Key Takeaways',
-                                        ),
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: WebDeckTheme.primary,
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                        onPressed: () {
-                                          setState(() {
-                                            if (isExpanded) {
-                                              _expanded.remove(item.id);
-                                            } else {
-                                              _expanded.add(item.id);
-                                            }
-                                          });
-                                        },
-                                      ),
-                                    const Spacer(),
-                                    IconButton(
-                                      icon: Icon(
-                                        isBookmarked
-                                            ? Icons.bookmark
-                                            : Icons.bookmark_border,
-                                        color: isBookmarked
-                                            ? WebDeckTheme.accentGreen
-                                            : WebDeckTheme.textSecondary,
-                                        size: 18,
-                                      ),
-                                      tooltip: isBookmarked
-                                          ? 'Remove Bookmark'
-                                          : 'Bookmark to Saved',
-                                      visualDensity: VisualDensity.compact,
-                                      onPressed: () => _toggleBookmark(item),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.open_in_new,
-                                        size: 16,
-                                        color: WebDeckTheme.textSecondary,
-                                      ),
-                                      tooltip: 'Read Original Publication',
-                                      visualDensity: VisualDensity.compact,
-                                      onPressed: () => _open(item),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          );
-                        },
+                    : LayoutBuilder(
+                        builder: (ctx, c) => _buildFeed(filtered, c.maxWidth),
                       ),
               ),
             ),
@@ -828,6 +560,509 @@ class _FeedsScreenState extends State<FeedsScreen> {
       ),
     );
   }
+
+  // ------------------------------------------------------------ layouts
+
+  /// Where the text sits next to the picture: 'left' (picture on the right),
+  /// 'right' (picture on the left) or 'bottom' (picture above).
+  String _placement(double width, {required bool grid}) {
+    if (_textPos != 'auto') return _textPos;
+    if (grid) return 'bottom';
+    return width >= 720 ? 'right' : 'bottom';
+  }
+
+  Widget _buildFeed(List<FeedItem> items, double width) {
+    const pad = EdgeInsets.all(20);
+    final inner = width - pad.horizontal;
+    switch (_view) {
+      case 'list':
+        return ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: pad,
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          itemBuilder: (_, i) =>
+              _listRow(items[i], imageRight: _textPos == 'left'),
+        );
+      case 'grid':
+        final place = _placement(inner, grid: true);
+        // Side-by-side tiles need more room than stacked ones.
+        final minTile = place == 'bottom' ? 300.0 : 520.0;
+        final cols = (inner / minTile).floor().clamp(1, 6);
+        final rows = (items.length / cols).ceil();
+        return ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: pad,
+          itemCount: rows,
+          separatorBuilder: (_, _) => const SizedBox(height: 14),
+          itemBuilder: (_, r) => IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var c = 0; c < cols; c++) ...[
+                  if (c > 0) const SizedBox(width: 14),
+                  Expanded(
+                    child: r * cols + c < items.length
+                        ? _card(items[r * cols + c], place, compact: true)
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      default:
+        final place = _placement(inner, grid: false);
+        return ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: pad,
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 14),
+          itemBuilder: (_, i) => Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: place == 'bottom' ? 820 : 1100,
+              ),
+              child: _card(items[i], place),
+            ),
+          ),
+        );
+    }
+  }
+
+  /// A full card: picture plus text, the text left of, right of or below the picture.
+  Widget _card(FeedItem item, String place, {bool compact = false}) {
+    final hasImage = item.imageUrl != null && item.imageUrl!.isNotEmpty;
+    final body = _cardBody(item, compact: compact);
+    Widget content;
+    if (!hasImage) {
+      content = body;
+    } else if (place == 'bottom') {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _FeedMedia(item: item, onOpen: () => _open(item)),
+          body,
+        ],
+      );
+    } else {
+      final media = SizedBox(
+        width: compact ? 200 : 320,
+        child: _FeedMedia(
+          item: item,
+          onOpen: () => _open(item),
+          bottomGap: false,
+        ),
+      );
+      content = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: place == 'right'
+            ? [media, const SizedBox(width: 16), Expanded(child: body)]
+            : [Expanded(child: body), const SizedBox(width: 16), media],
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: WebDeckTheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: WebDeckTheme.border),
+      ),
+      padding: EdgeInsets.all(compact ? 12 : 16),
+      child: content,
+    );
+  }
+
+  /// One compact line per item: thumbnail, title, source and date.
+  Widget _listRow(FeedItem item, {required bool imageRight}) {
+    final isBookmarked = _bookmarked.contains(item.id);
+    final hasImage = item.imageUrl != null && item.imageUrl!.isNotEmpty;
+    final thumb = SizedBox(
+      width: 112,
+      child: hasImage
+          ? _FeedMedia(
+              item: item,
+              onOpen: () => _open(item),
+              bottomGap: false,
+              small: true,
+            )
+          : AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: WebDeckTheme.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  item.isVideo ? Icons.ondemand_video : Icons.article_outlined,
+                  color: WebDeckTheme.textSecondary,
+                  size: 20,
+                ),
+              ),
+            ),
+    );
+    final text = Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: WebDeckTheme.textPrimary,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${item.category} · ${item.source} · ${item.readTime} · ${item.date}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: WebDeckTheme.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Material(
+      color: WebDeckTheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: WebDeckTheme.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _open(item),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              if (!imageRight) ...[thumb, const SizedBox(width: 12)],
+              text,
+              if (imageRight) ...[const SizedBox(width: 12), thumb],
+              IconButton(
+                icon: Icon(
+                  isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                  color: isBookmarked
+                      ? WebDeckTheme.accentGreen
+                      : WebDeckTheme.textSecondary,
+                  size: 18,
+                ),
+                tooltip: isBookmarked ? 'Remove Bookmark' : 'Bookmark to Saved',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _toggleBookmark(item),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Category, title, source, summary, takeaways and actions.
+  Widget _cardBody(FeedItem item, {bool compact = false}) {
+    final isBookmarked = _bookmarked.contains(item.id);
+    final isExpanded = _expanded.contains(item.id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Source & Category & Level (wraps onto a second line in narrow cards)
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: WebDeckTheme.primary.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                item.category,
+                style: const TextStyle(
+                  color: WebDeckTheme.primary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              decoration: BoxDecoration(
+                color: WebDeckTheme.surfaceSubtle,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: WebDeckTheme.border),
+              ),
+              child: Text(
+                item.level,
+                style: const TextStyle(
+                  color: WebDeckTheme.textSecondary,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            Text(
+              '${item.readTime} · ${item.date}',
+              style: const TextStyle(
+                color: WebDeckTheme.textSecondary,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // Title
+        GestureDetector(
+          onTap: () => _open(item),
+          child: Text(
+            item.title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: WebDeckTheme.textPrimary,
+              height: 1.35,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+
+        // Source
+        Text(
+          'Source: ${item.source}',
+          style: const TextStyle(
+            fontSize: 11,
+            color: WebDeckTheme.textSecondary,
+            fontStyle: FontStyle.italic,
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // Summary
+        Text(
+          item.summary,
+          maxLines: isExpanded ? null : (compact ? 3 : 4),
+          overflow: isExpanded ? null : TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 13,
+            color: WebDeckTheme.textSecondary,
+            height: 1.45,
+          ),
+        ),
+
+        // Key Takeaways expandable
+        if (isExpanded && item.takeaways.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: WebDeckTheme.surfaceSubtle,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: WebDeckTheme.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.lightbulb_outline,
+                      size: 15,
+                      color: WebDeckTheme.accentGreen,
+                    ),
+                    SizedBox(width: 6),
+                    Text(
+                      'Key Learnings & Takeaways:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: WebDeckTheme.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                for (final point in item.takeaways)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '• ',
+                          style: TextStyle(color: WebDeckTheme.primary),
+                        ),
+                        Expanded(
+                          child: Text(
+                            point,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: WebDeckTheme.textPrimary,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 12),
+
+        // Action Buttons
+        Row(
+          children: [
+            if (item.takeaways.isEmpty)
+              Flexible(
+                child: TextButton.icon(
+                  icon: Icon(
+                    item.isVideo
+                        ? Icons.play_circle_outline
+                        : Icons.article_outlined,
+                    size: 16,
+                  ),
+                  label: Text(
+                    item.isVideo ? 'Watch' : 'Read',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: WebDeckTheme.primary,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: () => _open(item),
+                ),
+              )
+            else
+              Flexible(
+                child: TextButton.icon(
+                  icon: Icon(
+                    isExpanded ? Icons.expand_less : Icons.expand_more,
+                    size: 16,
+                  ),
+                  label: Text(
+                    isExpanded ? 'Hide Notes' : 'Key Takeaways',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: WebDeckTheme.primary,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      if (isExpanded) {
+                        _expanded.remove(item.id);
+                      } else {
+                        _expanded.add(item.id);
+                      }
+                    });
+                  },
+                ),
+              ),
+            const Spacer(),
+            IconButton(
+              icon: Icon(
+                isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                color: isBookmarked
+                    ? WebDeckTheme.accentGreen
+                    : WebDeckTheme.textSecondary,
+                size: 18,
+              ),
+              tooltip: isBookmarked ? 'Remove Bookmark' : 'Bookmark to Saved',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _toggleBookmark(item),
+            ),
+            IconButton(
+              icon: const Icon(
+                Icons.open_in_new,
+                size: 16,
+                color: WebDeckTheme.textSecondary,
+              ),
+              tooltip: 'Read Original Publication',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _open(item),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _viewMenu() => PopupMenuButton<String>(
+    tooltip: 'View options',
+    icon: Icon(switch (_view) {
+      'grid' => Icons.grid_view_rounded,
+      'list' => Icons.view_list_rounded,
+      _ => Icons.view_agenda_outlined,
+    }),
+    onSelected: (v) {
+      final settings = context.read<SettingsService>();
+      if (v.startsWith('text:')) {
+        setState(() => _textPos = v.substring(5));
+        settings.setUi('feeds.textPos', _textPos);
+      } else {
+        setState(() => _view = v);
+        settings.setUi('feeds.view', _view);
+      }
+    },
+    itemBuilder: (_) => [
+      const PopupMenuItem<String>(
+        enabled: false,
+        height: 28,
+        child: Text(
+          'View',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+      ),
+      for (final (v, icon, label) in [
+        ('full', Icons.view_agenda_outlined, 'Full cards'),
+        ('grid', Icons.grid_view_rounded, 'Grid'),
+        ('list', Icons.view_list_rounded, 'List'),
+      ])
+        CheckedPopupMenuItem(
+          value: v,
+          checked: _view == v,
+          child: Row(
+            children: [
+              Icon(icon, size: 18),
+              const SizedBox(width: 10),
+              Text(label),
+            ],
+          ),
+        ),
+      const PopupMenuDivider(),
+      const PopupMenuItem<String>(
+        enabled: false,
+        height: 28,
+        child: Text(
+          'Text position',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+      ),
+      for (final (v, label) in [
+        ('auto', 'Auto (fits the screen)'),
+        ('left', 'Text on the left'),
+        ('right', 'Text on the right'),
+        ('bottom', 'Text below the picture'),
+      ])
+        CheckedPopupMenuItem(
+          value: 'text:$v',
+          checked: _textPos == v,
+          // A list row is a single line: the picture sits left or right of the text.
+          enabled: !(_view == 'list' && v == 'bottom'),
+          child: Text(label),
+        ),
+    ],
+  );
 
   Future<void> _open(FeedItem item) async {
     final uri = Uri.tryParse(item.url);
@@ -840,16 +1075,23 @@ class _FeedsScreenState extends State<FeedsScreen> {
 class _FeedMedia extends StatelessWidget {
   final FeedItem item;
   final VoidCallback onOpen;
-  const _FeedMedia({required this.item, required this.onOpen});
+  final bool bottomGap;
+  final bool small;
+  const _FeedMedia({
+    required this.item,
+    required this.onOpen,
+    this.bottomGap = true,
+    this.small = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.only(bottom: bottomGap ? 12 : 0),
       child: GestureDetector(
         onTap: onOpen,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(small ? 8 : 10),
           child: AspectRatio(
             aspectRatio: 16 / 9,
             child: Stack(
@@ -874,15 +1116,15 @@ class _FeedMedia extends StatelessWidget {
                 if (item.isVideo)
                   Center(
                     child: Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: EdgeInsets.all(small ? 4 : 10),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.6),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.play_arrow_rounded,
                         color: Colors.white,
-                        size: 36,
+                        size: small ? 18 : 36,
                       ),
                     ),
                   ),

@@ -296,6 +296,29 @@
       cancel: (taskId) => call('tasks.cancel', { id: taskId }),
     },
 
+    /**
+     * A private Suwayomi-Server that Toolkit downloads and runs on 127.0.0.1, for Mihon extensions.
+     * Requires "tools". Desktop only: status().supported is false elsewhere.
+     */
+    suwayomi: {
+      status: () => call('suwayomi.status'),
+      /** Asks the user, then downloads it (about 330 MB). Resolves when installed. */
+      install: async (onProgress) => {
+        await call('suwayomi.install');
+        for (;;) {
+          await sleep(800);
+          const s = await call('suwayomi.status');
+          if (s.installing) { if (onProgress) onProgress(s.installing); continue; }
+          if (s.installed) return s;
+          throw new Error('Installing Suwayomi failed' + (s.error ? ': ' + s.error : '. Check your connection and try again.'));
+        }
+      },
+      /** Starts it (if needed) and resolves once it answers, with its status ({url, version…}). */
+      start: (port) => call('suwayomi.start', port ? { port } : {}),
+      stop: () => call('suwayomi.stop'),
+      uninstall: (keepData) => call('suwayomi.uninstall', { keepData: keepData !== false }),
+    },
+
     /** WebDeck Cloud: reach other WebDeck users over the internet by number. Requires "link". */
     cloud: {
       status: () => call('cloud.status'),

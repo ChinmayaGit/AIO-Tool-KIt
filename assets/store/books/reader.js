@@ -524,7 +524,7 @@ window.BookReader = (() => {
     const stage = $('stage');
     root.hidden = false;
     const zip = await JSZip.loadAsync(await fetchBuf(url));
-    const files = Object.values(zip.files).filter((f) => !f.dir && /\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(f.name) && !/__MACOSX/.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const files = Object.values(zip.files).filter((f) => !f.dir && /\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(f.name) && !/(^|\/)(__MACOSX\/|\._)/.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     if (!files.length) throw new Error('No pictures inside this comic archive.');
     const urls = {};
     const urlOf = async (i) => (urls[i] ||= URL.createObjectURL(await files[i].async('blob')));

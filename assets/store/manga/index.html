@@ -211,13 +211,20 @@
   </dialog>
 
   <dialog id="dlgKomga">
-    <h2>Add a Komga server</h2>
-    <p class="wd-small wd-muted">Your own Komga library becomes a source you can browse, read and sync progress with. Sign-in details stay on this device.</p>
+    <h2 id="kmTitle">Add a Komga server</h2>
+    <p class="wd-small wd-muted" id="kmHelp">Your own Komga library becomes a source you can browse, read and sync progress with. Sign-in details stay on this device.</p>
     <form id="kmForm"><label>Server address</label><input class="wd-input" id="kmUrl" placeholder="http://192.168.1.10:25600" required>
       <label>Name</label><input class="wd-input" id="kmName" placeholder="My Komga">
-      <div class="wd-row" style="gap:8px"><div style="flex:1"><label>Email / user</label><input class="wd-input" id="kmUser" autocomplete="off" required></div><div style="flex:1"><label>Password</label><input class="wd-input" id="kmPass" type="password" autocomplete="off"></div></div>
+      <div class="wd-row" style="gap:8px"><div style="flex:1"><label id="kmUserL">Email / user</label><input class="wd-input" id="kmUser" autocomplete="off" required></div><div style="flex:1"><label>Password</label><input class="wd-input" id="kmPass" type="password" autocomplete="off"></div></div>
       <p class="wd-small" id="kmErr" style="color:var(--wd-red)"></p>
       <div class="wd-row"><div class="wd-spacer"></div><button type="button" class="wd-btn" id="kmCancel">Cancel</button><button class="wd-btn wd-btn-primary" id="kmOk">Add</button></div></form>
+  </dialog>
+
+  <dialog id="dlgExt" style="width:min(720px,96vw)">
+    <div class="wd-row" style="gap:8px"><h2 style="flex:1;margin:0">Extensions</h2><button class="wd-btn wd-btn-sm" id="exRefresh" title="Download the latest extension list">⟳ Refresh list</button><button class="wd-btn wd-btn-sm" id="exClose">Close</button></div>
+    <p class="wd-small wd-muted" id="exInfo"></p>
+    <div class="wd-row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><input class="wd-input" id="exQ" placeholder="Search extensions" style="flex:1;min-width:160px"><select class="wd-select" id="exLang" style="width:auto"></select><select class="wd-select" id="exShow" style="width:auto"><option value="all">All</option><option value="installed">Installed</option><option value="updates">Updates</option></select></div>
+    <div id="exBody" style="max-height:60vh;overflow:auto"></div>
   </dialog>
 
   <dialog id="dlgTrack" style="width:min(600px,96vw)">
@@ -233,6 +240,8 @@
   </dialog>
 
   <script src="/__webdeck/vendor/jszip.min.js"></script>
+  <script src="/__webdeck/vendor/pdf.min.js"></script>
+  <script src="/__webdeck/vendor/libarchive/comic-archive.js"></script>
   <script src="sources.js"></script>
   <script src="app.js"></script>
 </body>

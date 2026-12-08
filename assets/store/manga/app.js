@@ -16,6 +16,7 @@
   const DEFAULTS = { lang: 'en', ratings: ['safe', 'suggestive'], dataSaver: false, autoCheck: true, delAfterRead: false, reader: { mode: 'rtl', double: false, fit: 'screen', bg: '#000000', gaps: false, width: 800, preload: 4 } };
   let settings = JSON.parse(JSON.stringify(DEFAULTS));
   let servers = [];
+  let suwaSrc = {}; // Suwayomi server id → its installed extension sources (cached so lookups stay synchronous)
   let cats = [];
   let tab = 'library';
 
@@ -23,7 +24,14 @@
   function sourceOf(id) {
     if (id === 'mangadex') return S.mangadex;
     if (id === 'local') return S.local;
+    if (id === 'archive') return S.archive;
     if (id && id.startsWith('komga:')) { const s = servers.find((x) => 'komga:' + x._id === id); if (s) return S.komga(s); }
+    if (id && id.startsWith('suwa:')) {
+      const rest = id.slice(5), cut = rest.lastIndexOf(':');
+      const sv = rest.slice(0, cut), srcId = rest.slice(cut + 1);
+      const s = servers.find((x) => x._id === sv);
+      if (s) return S.suwayomi(s).source(srcId, (suwaSrc[sv] || []).find((x) => String(x.id) === srcId) || {});
+    }
     throw new Error('That source is no longer set up.');
   }
   const sourceName = (id) => { try { return sourceOf(id).name; } catch { return 'Removed source'; } };
@@ -32,9 +40,10 @@
   async function coverSrc(m) {
     if (!m.cover) return null;
     if (typeof m.cover === 'string') return m.cover;
-    if (m.cover.komga) {
-      const key = m.source + m.cover.komga;
-      if (!coverCache.has(key)) coverCache.set(key, sourceOf(m.source).img(m.cover.komga).catch(() => null));
+    const path = m.cover.komga || m.cover.path;
+    if (path) {
+      const key = m.source + path;
+      if (!coverCache.has(key)) coverCache.set(key, Promise.resolve().then(() => sourceOf(m.source).img(path)).catch(() => null));
       return coverCache.get(key);
     }
     return null;
@@ -269,8 +278,16 @@
   // ======================================================================= browse
   let bState = { src: 'mangadex', mode: 'popular', query: '', page: 0, items: [], filters: { tags: [], exclude: [], status: '', demo: '' } };
   function initBrowse() {
-    const opts = [['mangadex', 'MangaDex'], ...servers.map((s) => ['komga:' + s._id, `${s.name} (Komga)`])];
-    $('srcSel').innerHTML = opts.map(([v, l]) => `<option value="${v}" ${v === bState.src ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    const nsfwOk = settings.ratings.some((r) => r === 'erotica' || r === 'pornographic');
+    const groups = [['Built in', [['mangadex', 'MangaDex (manga)'], ['archive', 'Internet Archive (comics)']]]];
+    const komgas = servers.filter((s) => s.type !== 'suwayomi');
+    if (komgas.length) groups.push(['Komga', komgas.map((s) => ['komga:' + s._id, `${s.name} (Komga)`])]);
+    for (const s of servers.filter((x) => x.type === 'suwayomi')) {
+      const list = (suwaSrc[s._id] || []).filter((x) => nsfwOk || !x.isNsfw);
+      if (list.length) groups.push([`Extensions · ${s.name}`, list.map((x) => [`suwa:${s._id}:${x.id}`, x.displayName])]);
+    }
+    if (!groups.some(([, o]) => o.some(([v]) => v === bState.src))) { bState.src = 'mangadex'; bState.items = []; }
+    $('srcSel').innerHTML = groups.map(([g, o]) => `<optgroup label="${esc(g)}">${o.map(([v, l]) => `<option value="${esc(v)}" ${v === bState.src ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`).join('');
     $('bFilters').hidden = bState.src !== 'mangadex';
     if (!bState.items.length) loadBrowse(true);
   }
@@ -279,20 +296,23 @@
   $('modeTabs').onclick = (e) => { const b = e.target.closest('[data-mode]'); if (!b) return; bState.mode = b.dataset.mode; bState.query = ''; $('bQ').value = ''; setModeTabs(); loadBrowse(true); };
   $('bForm').onsubmit = (e) => { e.preventDefault(); const q = $('bQ').value.trim(); bState.mode = q ? 'search' : 'popular'; bState.query = q; setModeTabs(); loadBrowse(true); };
   $('bMore').onclick = () => loadBrowse(false);
+  let browseSeq = 0;
   async function loadBrowse(reset) {
     if (reset) { bState.page = 0; bState.items = []; $('bBody').innerHTML = '<div class="wd-muted">Loading…</div>'; }
+    const seq = ++browseSeq, src = bState.src; // a newer load (other source or query) wins
     $('bMoreWrap').hidden = true;
     const f = bState.filters;
     $('bInfo').textContent = bState.src === 'mangadex' ? `Language: ${LANGS[settings.lang] || settings.lang} · ${settings.ratings.join(', ')}${f.tags.length || f.exclude.length || f.status || f.demo ? ' · filters on' : ''}` : '';
     try {
-      const r = await sourceOf(bState.src).browse({ mode: bState.mode, query: bState.query, page: bState.page, filters: f, settings });
+      const r = await sourceOf(src).browse({ mode: bState.mode, query: bState.query, page: bState.page, filters: f, settings });
+      if (seq !== browseSeq) return;
       bState.items.push(...r.items);
       bState.page++;
       const lib = new Set((await mangaDb.find({ source: bState.src, inLibrary: true })).map((m) => m.sid));
       $('bBody').innerHTML = bState.items.length ? `<div class="grid">${bState.items.map((m, i) => `<div class="card" data-b="${i}"><div class="cv">${coverTag({ ...m, source: bState.src })}</div>${lib.has(m.sid) ? '<div class="badges"><span class="in">In library</span></div>' : ''}<div class="t">${esc(m.title)}</div><div class="wd-small wd-muted wd-ellipsis">${esc(m.author || m.status || '')}</div></div>`).join('')}</div>` : '<div class="wd-empty">Nothing found.</div>';
       hydrateCovers($('bBody'));
       $('bMoreWrap').hidden = !r.hasMore;
-    } catch (err) { $('bBody').innerHTML = `<div class="wd-error">${esc(err.message)}</div>`; }
+    } catch (err) { if (seq === browseSeq) $('bBody').innerHTML = `<div class="wd-error">${esc(err.message)}</div>`; }
   }
   $('bBody').addEventListener('click', async (e) => {
     const c = e.target.closest('[data-b]');
@@ -486,7 +506,7 @@
           let bytes, type = 'image/jpeg';
           for (let attempt = 0; attempt < 3; attempt++) {
             try {
-              if (pages[i].url) { const r = await wd.net.fetch(pages[i].url, { as: 'base64', timeout: 60 }); if (!r.ok) throw new Error(`HTTP ${r.status}`); bytes = r.base64; type = (r.headers || {})['content-type'] || type; }
+              if (pages[i].url) { const r = await wd.net.fetch(pages[i].url, { as: 'base64', timeout: 60, headers: pages[i].headers }); if (!r.ok) throw new Error(`HTTP ${r.status}`); bytes = r.base64; type = (r.headers || {})['content-type'] || type; }
               else { const u = await pages[i].fetch(); const b = await (await fetch(u)).blob(); type = b.type || type; bytes = await b.arrayBuffer(); URL.revokeObjectURL(u); }
               break;
             } catch (err) { if (attempt === 2) throw err; await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); }
@@ -839,9 +859,10 @@
           <label><input type="checkbox" id="stAuto" ${settings.autoCheck ? 'checked' : ''}> Check the library for new chapters when the app opens (every 6 hours at most)</label><br>
           <label><input type="checkbox" id="stDel" ${settings.delAfterRead ? 'checked' : ''}> Delete downloaded chapters after reading them</label></div></div>
       <div class="wd-card" style="margin-bottom:14px"><h3 style="margin:0 0 10px">Sources</h3>
-        <div class="wd-small wd-muted" style="margin-bottom:8px">MangaDex is built in. Add your own Komga servers, or import files from this device.</div>
-        ${servers.map((s) => `<div class="wd-row" style="gap:8px;margin-bottom:6px"><b style="flex:1">${esc(s.name)}</b><span class="wd-small wd-muted">${esc(s.url)}</span><button class="wd-btn wd-btn-sm wd-btn-ghost" data-rmsrv="${s._id}">Remove</button></div>`).join('')}
-        <div class="wd-row" style="gap:8px;flex-wrap:wrap"><button class="wd-btn" id="addKomga">＋ Komga server</button><button class="wd-btn" id="impLocal">Import a folder (CBZ / ZIP / images)</button><button class="wd-btn" id="impFiles">Import CBZ files</button></div></div>
+        <div class="wd-small wd-muted" style="margin-bottom:8px">MangaDex (manga) and the Internet Archive comics collection are built in. Add your own Komga server, a Suwayomi server to use Mihon extensions such as the keiyoushi repository (hundreds of manga, manhwa and comic sites), or import files from this device.</div>
+        ${servers.filter((s) => !s.managed).map((s) => `<div class="wd-row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap"><b style="flex:1">${esc(s.name)}</b><span class="wd-small wd-muted">${s.type === 'suwayomi' ? `Suwayomi · ${(suwaSrc[s._id] || []).length} sources · ` : 'Komga · '}${esc(s.url)}</span>${s.type === 'suwayomi' ? `<button class="wd-btn wd-btn-sm" data-ext="${s._id}">Extensions</button>` : ''}<button class="wd-btn wd-btn-sm wd-btn-ghost" data-rmsrv="${s._id}">Remove</button></div>`).join('')}
+        <div id="suwaBox"></div>
+        <div class="wd-row" style="gap:8px;flex-wrap:wrap"><button class="wd-btn" id="addKomga">＋ Komga server</button><button class="wd-btn" id="addSuwa">＋ Suwayomi server (extensions)</button><button class="wd-btn" id="impLocal">Import a folder (CBZ / ZIP / images)</button><button class="wd-btn" id="impFiles">Import CBZ files</button></div></div>
       <div class="wd-card" style="margin-bottom:14px"><h3 style="margin:0 0 10px">Tracking — AniList</h3>
         ${a.token ? `<div class="wd-row" style="gap:8px"><span style="flex:1">Signed in as <b>${esc((a.user || {}).name || '?')}</b>. Progress is sent when you finish chapters of tracked series.</span><button class="wd-btn wd-btn-sm" id="alOut">Sign out</button></div>`
           : `<ol class="wd-small" style="margin:0 0 8px 18px;padding:0;line-height:1.6"><li>On AniList open <a href="#" id="alDev">Settings → Developer</a> and create a client with redirect URL <code>https://anilist.co/api/v2/oauth/pin</code>.</li><li>Paste its client ID here and press Sign in.</li><li>Copy the token AniList shows and paste it below.</li></ol>
@@ -851,7 +872,66 @@
       <div class="wd-card"><h3 style="margin:0 0 10px">Backup</h3>
         <div class="wd-small wd-muted" style="margin-bottom:8px">Library, categories, read marks, bookmarks, tracking and settings (not the downloaded files).</div>
         <div class="wd-row" style="gap:8px"><button class="wd-btn" id="bkExport">Create backup</button><button class="wd-btn" id="bkImport">Restore backup</button></div></div>`;
+    drawSuwa();
   }
+
+  // ======================================================================= Suwayomi run by Toolkit
+  // On a computer Toolkit can download Suwayomi-Server itself and run it on 127.0.0.1, so the
+  // keiyoushi extensions work without setting anything up by hand.
+  const SW = { busy: '', status: null };
+  const swApi = () => wd.suwayomi;
+  const managedServer = () => servers.find((s) => s.type === 'suwayomi' && s.managed);
+  async function suwaStatus() {
+    if (!swApi()) return { supported: false };
+    try { return (SW.status = await swApi().status()); } catch { return { supported: false }; }
+  }
+  async function drawSuwa() {
+    const box = $('suwaBox');
+    if (!box) return;
+    const st = await suwaStatus();
+    if (!st.supported) { box.innerHTML = ''; return; }
+    const mb = st.size ? ` · ${Math.round(st.size / 1048576)} MB` : '';
+    let body;
+    if (SW.busy) body = `<span class="wd-small" style="flex:1">${esc(SW.busy)}</span>`;
+    else if (st.installing) body = `<span class="wd-small" style="flex:1">${esc(st.installing.message)}</span>`;
+    else if (!st.installed) body = `<span class="wd-small wd-muted" style="flex:1">Toolkit can download Suwayomi (about 330 MB, Java included) and run it on this computer, so extensions work without any setup.</span><button class="wd-btn wd-btn-primary" id="swInstall">Install and start</button>`;
+    else if (st.running) body = `<span class="wd-small" style="flex:1">● Running ${esc(st.version || '')} at ${esc(st.url)}${mb}</span>${managedServer() ? `<button class="wd-btn wd-btn-sm" data-ext="${managedServer()._id}">Extensions</button>` : '<button class="wd-btn wd-btn-sm" id="swConnect">Use it</button>'}${st.managed ? '<button class="wd-btn wd-btn-sm" id="swStop">Stop</button>' : ''}`;
+    else body = `<span class="wd-small" style="flex:1">Suwayomi ${esc(st.version || '')} is installed${mb}, not running.${st.error ? ` <span style="color:var(--wd-red)">${esc(st.error)}</span>` : ''}</span><button class="wd-btn wd-btn-sm wd-btn-primary" id="swStart">Start</button><button class="wd-btn wd-btn-sm wd-btn-ghost" id="swRemove">Remove</button>`;
+    box.innerHTML = `<div class="wd-card" style="margin:6px 0 10px;padding:10px 12px"><div class="wd-row" style="gap:8px;flex-wrap:wrap"><b>Suwayomi in Toolkit</b>${body}</div>
+      ${st.installed ? `<label class="wd-small" style="display:block;margin-top:6px"><input type="checkbox" id="swAuto" ${settings.suwaAuto !== false ? 'checked' : ''}> Start it when this app opens</label>` : ''}</div>`;
+    if (st.installing || SW.busy) setTimeout(() => { if (tab === 'more') drawSuwa(); }, 1000);
+  }
+  /** Starts the Toolkit-run server and makes sure it is in the source list. */
+  async function startManaged({ open } = {}) {
+    SW.busy = 'Starting Suwayomi… the first start takes a minute.';
+    drawSuwa();
+    try {
+      const st = await swApi().start();
+      let s = managedServer();
+      if (!s) { s = await serversDb.insert({ type: 'suwayomi', managed: true, name: 'Suwayomi (Toolkit)', url: st.url, user: '', pass: '' }); servers = await serversDb.find(); }
+      else if (s.url !== st.url) { await serversDb.update(s._id, { url: st.url }); servers = await serversDb.find(); s = managedServer(); }
+      await refreshSuwa(s).catch(() => {});
+      if (open) openExtensions(s);
+      return s;
+    } finally { SW.busy = ''; if (tab === 'more') renderMore(); }
+  }
+  $('more').addEventListener('click', async (e) => {
+    const t = e.target.closest('button');
+    if (!t || !swApi()) return;
+    try {
+      if (t.id === 'swInstall') {
+        await swApi().install((p) => { SW.busy = p.message + (p.progress != null ? ` (${Math.round(p.progress * 100)}%)` : ''); const b = $('suwaBox'); if (b && tab === 'more') drawSuwa(); });
+        SW.busy = '';
+        await startManaged({ open: true });
+      }
+      if (t.id === 'swStart' || t.id === 'swConnect') await startManaged({ open: t.id === 'swConnect' });
+      if (t.id === 'swStop') { await swApi().stop(); drawSuwa(); }
+      if (t.id === 'swRemove') { await swApi().uninstall(true); drawSuwa(); }
+    } catch (err) { SW.busy = ''; drawSuwa(); if (err.code !== 'cancelled') fail(err); }
+  });
+  $('more').addEventListener('change', async (e) => {
+    if (e.target.id === 'swAuto') { settings.suwaAuto = e.target.checked; await wd.kv.set('settings', settings); }
+  });
   $('more').addEventListener('change', async (e) => {
     const t = e.target;
     if (t.id === 'stLang') settings.lang = t.value;
@@ -866,8 +946,10 @@
   $('more').addEventListener('click', async (e) => {
     const t = e.target.closest('button,a');
     if (!t) return;
-    if (t.id === 'addKomga') { $('kmForm').reset(); $('kmErr').textContent = ''; $('dlgKomga').showModal(); }
-    if (t.dataset.rmsrv) { if (confirm('Remove this server? Series from it stay in your library but can’t be opened until you add it again.')) { await serversDb.remove(t.dataset.rmsrv); servers = await serversDb.find(); renderMore(); } }
+    if (t.id === 'addKomga') serverDialog('komga');
+    if (t.id === 'addSuwa') serverDialog('suwayomi');
+    if (t.dataset.ext) openExtensions(servers.find((s) => s._id === t.dataset.ext));
+    if (t.dataset.rmsrv) { if (confirm('Remove this server? Series from it stay in your library but can’t be opened until you add it again.')) { await serversDb.remove(t.dataset.rmsrv); delete suwaSrc[t.dataset.rmsrv]; await wd.kv.set('suwaSources', suwaSrc); servers = await serversDb.find(); renderMore(); } }
     if (t.id === 'impLocal') importFolder();
     if (t.id === 'impFiles') importFiles();
     if (t.id === 'alDev') { e.preventDefault(); wd.openUrl('https://anilist.co/settings/developer'); }
@@ -886,15 +968,115 @@
     if (t.id === 'bkExport') backup();
     if (t.id === 'bkImport') restore();
   });
+  let kmType = 'komga';
+  function serverDialog(type) {
+    kmType = type;
+    const suwa = type === 'suwayomi';
+    $('kmForm').reset(); $('kmErr').textContent = '';
+    $('kmTitle').textContent = suwa ? 'Add a Suwayomi server' : 'Add a Komga server';
+    $('kmHelp').innerHTML = suwa
+      ? 'Suwayomi-Server runs Mihon extensions on a computer, so every site of the <a href="#" data-open="https://github.com/keiyoushi/extensions">keiyoushi repository</a> can be browsed here. <a href="#" data-open="https://github.com/Suwayomi/Suwayomi-Server/releases/latest">Download Suwayomi</a>, start it, then add its address (port 4567 by default). User and password only if you turned on its sign-in.'
+      : 'Your own Komga library becomes a source you can browse, read and sync progress with. Sign-in details stay on this device.';
+    $('kmUrl').placeholder = suwa ? 'http://127.0.0.1:4567' : 'http://192.168.1.10:25600';
+    if (suwa) $('kmUrl').value = 'http://127.0.0.1:4567';
+    $('kmName').placeholder = suwa ? 'Suwayomi' : 'My Komga';
+    $('kmUserL').textContent = suwa ? 'User (optional)' : 'Email / user';
+    $('kmUser').required = !suwa;
+    $('dlgKomga').showModal();
+  }
+  $('kmHelp').onclick = (e) => { const a = e.target.closest('[data-open]'); if (a) { e.preventDefault(); wd.openUrl(a.dataset.open); } };
   $('kmCancel').onclick = () => $('dlgKomga').close();
   $('kmForm').onsubmit = async (e) => {
     e.preventDefault();
-    const s = { url: $('kmUrl').value.trim().replace(/\/+$/, ''), name: $('kmName').value.trim() || 'Komga', user: $('kmUser').value.trim(), pass: $('kmPass').value };
+    const suwa = kmType === 'suwayomi';
+    const s = { type: kmType, url: $('kmUrl').value.trim().replace(/\/+$/, ''), name: $('kmName').value.trim() || (suwa ? 'Suwayomi' : 'Komga'), user: $('kmUser').value.trim(), pass: $('kmPass').value };
     if (!/^https?:\/\//.test(s.url)) s.url = 'http://' + s.url;
     $('kmErr').textContent = 'Connecting…';
-    try { await S.komga({ ...s, _id: 'test' }).test(); await serversDb.insert(s); servers = await serversDb.find(); $('dlgKomga').close(); toast(`Added ${s.name}`, 'ok'); renderMore(); }
-    catch (err) { $('kmErr').textContent = err.code === 'auth' ? 'Wrong user or password.' : err.message; }
+    try {
+      await (suwa ? S.suwayomi({ ...s, _id: 'test' }) : S.komga({ ...s, _id: 'test' })).test();
+      const saved = await serversDb.insert(s);
+      servers = await serversDb.find();
+      $('dlgKomga').close();
+      toast(`Added ${s.name}`, 'ok');
+      renderMore();
+      if (suwa) { await refreshSuwa(saved); openExtensions(servers.find((x) => x._id === saved._id) || saved); }
+    } catch (err) { $('kmErr').textContent = err.code === 'auth' ? 'Wrong user or password.' : err.message; }
   };
+
+  // ======================================================================= Suwayomi extensions
+  async function refreshSuwa(server) {
+    try { suwaSrc[server._id] = await S.suwayomi(server).sources(); await wd.kv.set('suwaSources', suwaSrc); }
+    catch (err) { if (!suwaSrc[server._id]) suwaSrc[server._id] = []; throw err; }
+  }
+  const EXT = { server: null, list: [], busy: new Set() };
+  async function openExtensions(server, refresh = false) {
+    if (!server) return;
+    EXT.server = server;
+    const api = S.suwayomi(server);
+    if (!$('dlgExt').open) $('dlgExt').showModal();
+    $('exInfo').textContent = refresh ? 'Downloading the extension list…' : 'Loading…';
+    $('exBody').innerHTML = '';
+    try {
+      EXT.list = await api.extensions(refresh);
+      if (!EXT.list.length && !refresh) EXT.list = await api.extensions(true);
+    } catch (err) { $('exInfo').textContent = err.message; return; }
+    const langs = [...new Set(EXT.list.map((x) => x.lang))].sort();
+    const keep = $('exLang').value;
+    $('exLang').innerHTML = `<option value="mine">My language (${esc(settings.lang)} + all)</option><option value="">Every language</option>${langs.map((l) => `<option value="${esc(l)}">${esc(LANGS[l] || l)}</option>`).join('')}`;
+    if (keep && [...$('exLang').options].some((o) => o.value === keep)) $('exLang').value = keep;
+    drawExtensions();
+  }
+  function drawExtensions() {
+    const nsfwOk = settings.ratings.some((r) => r === 'erotica' || r === 'pornographic');
+    const q = $('exQ').value.trim().toLowerCase(), lang = $('exLang').value, show = $('exShow').value;
+    const base = settings.lang.split('-')[0];
+    const all = EXT.list;
+    let list = all.filter((x) => (nsfwOk || !x.isNsfw)
+      && (!q || x.name.toLowerCase().includes(q) || x.pkgName.toLowerCase().includes(q))
+      && (lang === '' || (lang === 'mine' ? x.isInstalled || ['all', 'multi', settings.lang, base].includes(x.lang) : x.lang === lang))
+      && (show === 'all' || (show === 'installed' ? x.isInstalled : x.hasUpdate)));
+    list.sort((a, b) => (b.hasUpdate - a.hasUpdate) || (b.isInstalled - a.isInstalled) || a.name.localeCompare(b.name));
+    const inst = all.filter((x) => x.isInstalled).length;
+    $('exInfo').innerHTML = all.length
+      ? `${all.length} extensions available · ${inst} installed. Installed ones show up as sources in Browse.${nsfwOk ? '' : ' Adult extensions are hidden (turn on erotica in Reading → Content to see them).'}`
+      : `No extension repository on this server yet. <button class="wd-btn wd-btn-sm wd-btn-primary" id="exKeiyoushi">Add the keiyoushi repository</button>`;
+    const shown = list.slice(0, 300);
+    const icon = (x) => (x.iconUrl && !EXT.server.user ? `<img src="${esc(/^https?:/.test(x.iconUrl) ? x.iconUrl : EXT.server.url + x.iconUrl)}" alt="" loading="lazy" style="width:32px;height:32px;border-radius:6px;flex:none">` : '<span style="width:32px;text-align:center;flex:none">🧩</span>');
+    $('exBody').innerHTML = (all.length && !list.length ? '<div class="wd-empty">No extension matches.</div>' : '')
+      + shown.map((x) => `<div class="wd-row" style="gap:10px;padding:6px 0;border-bottom:1px solid var(--wd-border)">${icon(x)}<div style="flex:1;min-width:0"><div class="wd-ellipsis"><b>${esc(x.name)}</b>${x.isNsfw ? ' <span class="wd-badge wd-badge-red">18+</span>' : ''}</div><div class="wd-small wd-muted">${esc(LANGS[x.lang] || x.lang)} · v${esc(x.versionName)}</div></div>${EXT.busy.has(x.pkgName) ? '<span class="wd-small wd-muted">Working…</span>' : x.hasUpdate ? `<button class="wd-btn wd-btn-sm wd-btn-primary" data-exop="update" data-pkg="${esc(x.pkgName)}">Update</button>` : ''}${EXT.busy.has(x.pkgName) ? '' : x.isInstalled ? `<button class="wd-btn wd-btn-sm wd-btn-ghost" data-exop="uninstall" data-pkg="${esc(x.pkgName)}">Uninstall</button>` : `<button class="wd-btn wd-btn-sm" data-exop="install" data-pkg="${esc(x.pkgName)}">Install</button>`}</div>`).join('')
+      + (list.length > shown.length ? `<div class="wd-small wd-muted" style="padding:8px 0">${list.length - shown.length} more; search to narrow the list.</div>` : '');
+  }
+  $('exClose').onclick = () => { $('dlgExt').close(); if (tab === 'more') renderMore(); };
+  $('exRefresh').onclick = () => openExtensions(EXT.server, true);
+  $('exQ').oninput = debounce(drawExtensions, 200);
+  $('exLang').onchange = drawExtensions;
+  $('exShow').onchange = drawExtensions;
+  $('dlgExt').addEventListener('click', async (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    const api = S.suwayomi(EXT.server);
+    if (t.id === 'exKeiyoushi') {
+      $('exInfo').textContent = 'Adding the keiyoushi repository and downloading its list…';
+      try {
+        const how = await api.addKeiyoushi();
+        toast(how === 'store' ? 'Added the keiyoushi repository' : 'Added the keiyoushi repository (older Suwayomi: if no extensions appear, update Suwayomi)', 'ok');
+        await openExtensions(EXT.server, true);
+      } catch (err) { $('exInfo').textContent = err.message; }
+      return;
+    }
+    const pkg = t.dataset.pkg, op = t.dataset.exop;
+    if (!pkg || !op) return;
+    EXT.busy.add(pkg); drawExtensions();
+    try {
+      const r = await api.setExtension(pkg, { [op]: true });
+      const x = EXT.list.find((y) => y.pkgName === pkg);
+      if (x) Object.assign(x, r);
+      await refreshSuwa(EXT.server).catch(() => {});
+      bState.items = [];
+      toast(`${x ? x.name : pkg}: ${op === 'uninstall' ? 'removed' : op === 'update' ? 'updated' : 'installed'}`, 'ok');
+    } catch (err) { fail(err); }
+    EXT.busy.delete(pkg); drawExtensions();
+  });
   async function addLocalSeries(groups) {
     let nS = 0, nC = 0;
     for (const g of groups) {
@@ -956,7 +1138,7 @@
       if (data.categories) { for (const c of data.categories) if (!cats.some((x) => x.id === c.id)) cats.push(c); await saveCats(); }
       let n = 0;
       for (const bm of data.manga) {
-        if (bm.source !== 'mangadex' && bm.source !== 'local' && !servers.some((s) => 'komga:' + s._id === bm.source)) continue;
+        try { sourceOf(bm.source); } catch { continue; }
         const m = await getManga(bm.source, bm.sid, bm);
         await mangaDb.update(m._id, { inLibrary: true, categories: bm.categories || [], track: bm.track || null, readerMode: bm.readerMode || null, addedAt: bm.addedAt || new Date().toISOString() });
         const marks = data.chapters.filter((c) => c.mangaId === bm._id);
@@ -976,6 +1158,11 @@
     settings.reader = { ...DEFAULTS.reader, ...(settings.reader || {}) };
     cats = await wd.kv.get('categories', []);
     servers = await serversDb.find();
+    suwaSrc = await wd.kv.get('suwaSources', {});
+    for (const s of servers.filter((x) => x.type === 'suwayomi' && !x.managed)) refreshSuwa(s).then(() => { if (tab === 'browse') initBrowse(); }).catch(() => {});
+    if (managedServer() && settings.suwaAuto !== false) {
+      suwaStatus().then((st) => (st.installed && !st.installing ? startManaged() : null)).then(() => { if (tab === 'browse') initBrowse(); }).catch(() => {});
+    }
     for (const id of ['libFilter', 'libSort', 'libView']) $(id).value = await wd.kv.get(id, $(id).value);
     const lib = await mangaDb.find({ inLibrary: true });
     showTab(lib.length ? 'library' : 'browse');

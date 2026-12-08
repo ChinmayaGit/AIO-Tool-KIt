@@ -58,6 +58,7 @@
     #player .seek { display: flex; align-items: center; gap: 8px; font: 11px var(--wd-mono); color: var(--wd-muted); margin-top: 4px; }
     #player input[type=range] { flex: 1; accent-color: var(--wd-accent); height: 4px; }
     #pPlay { width: 42px; height: 42px; font-size: 16px; }
+    @media (max-width: 560px) { .row { gap: 8px; padding: 8px 4px; } .row .d { display: none; } .row img, .row .ph { width: 40px; height: 40px; } .row .wd-badge-green { font-size: 0; padding: 2px 6px; } .row .wd-badge-green::before { content: '✓'; font-size: 12px; } }
     @media (max-width: 560px) { #player { flex-wrap: wrap; gap: 8px; } #player .meta { flex-basis: calc(100% - 110px); } #player .acts { width: 100%; justify-content: flex-end; } }
   </style>
 </head>

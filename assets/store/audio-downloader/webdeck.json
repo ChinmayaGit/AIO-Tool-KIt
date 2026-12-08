@@ -1,7 +1,7 @@
 {
   "id": "audio-downloader",
   "name": "Audio Downloader",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Search songs, albums and artists, or paste a link (YouTube, YouTube Music, SoundCloud, Bandcamp, Apple Music, Deezer, Spotify playlists) and get properly tagged audio: title, artist, album, track numbers, cover art and synced lyrics, filed as Artist / Album. Download whole albums or a discography, import CSV or M3U lists, pick another recording when the match is wrong, and browse, de-duplicate and export your downloads as M3U8.",
   "category": "Downloaders",
   "icon": "music",

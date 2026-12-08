@@ -1,7 +1,7 @@
 {
   "id": "books",
   "name": "Books",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Your reading workspace: EPUB, PDF, CBZ comics, FB2 and text with themes, fonts, paged or scroll layout, contents and search. Highlight in six colours with notes and bookmarks, look words up and build a vocabulary, read aloud or speed-read. Export highlights to Markdown for Obsidian or Logseq, follow RSS feeds, browse OPDS catalogs and free libraries, and track reading time, streaks and goals.",
   "category": "Books",
   "icon": "book",

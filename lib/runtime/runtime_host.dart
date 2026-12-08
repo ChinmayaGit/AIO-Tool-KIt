@@ -22,6 +22,7 @@ import 'localsend_service.dart';
 import 'manifest.dart';
 import 'notification_service.dart';
 import 'settings_service.dart';
+import 'suwayomi_service.dart';
 import 'tools_service.dart';
 
 /// Shows a confirmation prompt in the host UI. Returns false when no UI is available.
@@ -60,6 +61,9 @@ class RuntimeHost {
 
   /// shareAnything: LocalSend-compatible sending and receiving; null when unavailable.
   LocalSendService? share;
+
+  /// Toolkit-managed Suwayomi-Server for Mihon extensions; null when unavailable.
+  SuwayomiService? suwayomi;
 
   /// Hooks into the Flutter UI; replaced by the app at startup.
   ConfirmPrompt confirm = (_, _) async => false;
@@ -158,14 +162,19 @@ class RuntimeHost {
         }
         // Shared open-source libraries (pdf-lib, PDF.js, JSZip, …) so apps work offline
         // without each bundling its own copy. See assets/runtime/vendor/LICENSES.md.
-        // tesseract/ holds the OCR engine (its WASM is embedded in .js) and gzipped language data.
-        final vendor =
-            RegExp(r'^__webdeck/vendor/((?:tesseract/)?[a-z0-9][a-z0-9._-]*\.(js|gz))$').firstMatch(path);
+        // tesseract/ holds the OCR engine (its WASM is embedded in .js) and gzipped language data;
+        // libarchive/ opens RAR/7z/TAR comic archives (an ES module, its worker and its WASM).
+        final vendor = RegExp(r'^__webdeck/vendor/((?:tesseract/|libarchive/)?[a-z0-9][a-z0-9._-]*\.(js|gz|wasm))$')
+            .firstMatch(path);
         if (request.method == 'GET' && vendor != null) {
           try {
             return await _asset(
                 'assets/runtime/vendor/${vendor.group(1)}',
-                vendor.group(2) == 'gz' ? 'application/octet-stream' : 'application/javascript; charset=utf-8',
+                switch (vendor.group(2)) {
+                  'gz' => 'application/octet-stream',
+                  'wasm' => 'application/wasm',
+                  _ => 'application/javascript; charset=utf-8',
+                },
                 cache: true);
           } catch (_) {
             throw const RuntimeError('not_found', 'Unknown library', 404);
@@ -534,6 +543,9 @@ class RuntimeHost {
           cwd: cwd,
         );
         return task.toJson();
+      case 'suwayomi.status' || 'suwayomi.install' || 'suwayomi.start' || 'suwayomi.stop' || 'suwayomi.uninstall':
+        _require(manifest, RuntimePermission.tools);
+        return _suwayomiCall(app, method, params);
       case 'tasks.get':
         if (!manifest.has(RuntimePermission.shell)) _require(manifest, RuntimePermission.tools);
         final task = tools.task(str('id'));
@@ -1339,6 +1351,50 @@ class RuntimeHost {
       notifications.post(appId: app.id, appName: app.name, title: 'Could not install ${spec.name}', body: '$e');
     }));
     return {'started': true};
+  }
+
+  Future<Object?> _suwayomiCall(InstalledApp app, String method, Map<String, dynamic> params) async {
+    final s = suwayomi;
+    if (s == null || !SuwayomiService.supported) {
+      if (method == 'suwayomi.status') return {'supported': false};
+      throw const RuntimeError('unsupported', 'Suwayomi can only run on Windows, macOS and Linux.');
+    }
+    switch (method) {
+      case 'suwayomi.status':
+        return s.status();
+      case 'suwayomi.install':
+        if ((await s.status())['installing'] != null) return {'started': true};
+        final ok = await confirm(
+          'Install Suwayomi?',
+          '"${app.name}" wants to run Mihon extensions (such as the keiyoushi repository) through '
+              'Suwayomi-Server, an open-source program (MPL-2.0) that includes its own Java.\n\n'
+              'AIO Tool Kit will download about 330 MB from its official GitHub releases '
+              '(github.com/${SuwayomiService.repo}), check its checksum, and run it only on this computer '
+              '(127.0.0.1). Extensions you install run inside it.',
+        );
+        if (!ok) throw const RuntimeError('cancelled', 'Installation was cancelled');
+        unawaited(s.install().catchError((Object e) {
+          notifications.post(appId: app.id, appName: app.name, title: 'Could not install Suwayomi', body: '$e');
+        }));
+        return {'started': true};
+      case 'suwayomi.start':
+        try {
+          await s.start(port: (params['port'] as num?)?.toInt() ?? SuwayomiService.defaultPort);
+        } catch (e) {
+          throw RuntimeError('failed', '$e');
+        }
+        return s.status();
+      case 'suwayomi.stop':
+        await s.stop();
+        return true;
+      case 'suwayomi.uninstall':
+        final ok = await confirm('Remove Suwayomi?',
+            'Deletes the Suwayomi program from AIO Tool Kit. Installed extensions and its data are kept unless you remove them too.');
+        if (!ok) throw const RuntimeError('cancelled', 'Cancelled');
+        await s.uninstall(keepData: params['keepData'] != false);
+        return true;
+    }
+    return null;
   }
 
   void dispose() => _http.close();

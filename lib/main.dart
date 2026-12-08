@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'dart:ui' show AppExitResponse;
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
@@ -22,6 +23,7 @@ import 'runtime/runtime_host.dart';
 import 'runtime/settings_service.dart';
 import 'runtime/shortcut_service.dart';
 import 'runtime/store_service.dart';
+import 'runtime/suwayomi_service.dart';
 import 'runtime/upstream_service.dart';
 import 'runtime/tools_service.dart';
 import 'ui/core/theme.dart';
@@ -76,6 +78,8 @@ void main() async {
   final share = LocalSendService(baseDir, link.receivedDir, notifications);
   runtime.share = share;
   unawaited(share.load());
+  final suwayomi = SuwayomiService(baseDir);
+  runtime.suwayomi = suwayomi;
   final cloud = CloudService(notifications);
   runtime.cloud = cloud;
   unawaited(cloud.start());
@@ -122,6 +126,14 @@ void main() async {
   );
   scheduler.start();
 
+  // Stop the Suwayomi server Toolkit started when Toolkit quits.
+  AppLifecycleListener(
+    onExitRequested: () async {
+      await suwayomi.stop();
+      return AppExitResponse.exit;
+    },
+    onDetach: suwayomi.dispose,
+  );
   unawaited(ShortcutService.listen(navigatorKey, catalog));
   runApp(
     MultiProvider(

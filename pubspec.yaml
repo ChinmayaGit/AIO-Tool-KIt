@@ -88,6 +88,7 @@ flutter:
     - assets/runtime/
     - assets/runtime/vendor/
     - assets/runtime/vendor/tesseract/
+    - assets/runtime/vendor/libarchive/
     - assets/store/
     - assets/developer/
     - docs/building-apps.md

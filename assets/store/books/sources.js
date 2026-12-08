@@ -8,6 +8,27 @@ window.BookSources = (() => {
     const meta = await json(`https://archive.org/metadata/${encodeURIComponent(identifier)}`);
     if (meta.metadata && String(meta.metadata['access-restricted-item']) === 'true') throw new Error('This copy is lending-only on archive.org (borrow it there).');
     const files = (meta.files || []).filter((f) => !f.private);
+    const md = meta.metadata || {};
+    const url0 = (f) => `https://archive.org/download/${encodeURIComponent(identifier)}/${f.name.split('/').map(encodeURIComponent).join('/')}`;
+    // Comics: the archive's own EPUB/TXT for these is OCR of speech bubbles (nearly empty),
+    // so use the uploaded pages instead.
+    const isComic = [].concat(md.collection || []).some((c) => /comic/i.test(c)) || files.some((f) => /\.(cbz|cbr)$/i.test(f.name)) || /\bcomic/i.test([].concat(md.subject || []).join(' '));
+    if (isComic) {
+      const orig = files.filter((f) => f.source !== 'derivative' && f.source !== 'metadata');
+      const by = (re) => orig.filter((f) => re.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      const cbz = by(/\.cbz$/i)[0], zip = by(/\.zip$/i).find((f) => !/_(jp2|daisy|images)\.zip$/i.test(f.name));
+      const pdf = by(/\.pdf$/i).find((f) => !/_text\.pdf$/i.test(f.name)), cbr = by(/\.(cbr|rar|cb7|7z)$/i)[0];
+      const images = by(/\.(jpe?g|png|webp|gif)$/i).filter((f) => !/^__ia_thumb|_itemimage|_thumb\.|^history\//i.test(f.name));
+      const out = [];
+      if (cbz) out.push({ type: 'cbz', url: url0(cbz), size: +cbz.size || 0 });
+      else if (zip) out.push({ type: 'cbz', url: url0(zip), size: +zip.size || 0 });
+      if (pdf) out.push({ type: 'pdf', url: url0(pdf), size: +pdf.size || 0 });
+      // A CBR is fetched whole and unpacked on the device (archive.org's per-page extraction is very slow).
+      if (!out.length && cbr) out.push({ type: 'cbr', url: url0(cbr), size: +cbr.size || 0 });
+      if (!out.length && images.length >= 2) out.push({ type: 'cbz', pages: images.map(url0) });
+      if (!out.length) throw new Error('No readable comic pages in this archive.org item.');
+      return out;
+    }
     const pick = (re) => files.find((f) => re.test(f.name));
     const out = [];
     const epub = pick(/\.epub$/i), pdf = pick(/\.pdf$/i) , txt = pick(/_djvu\.txt$|\.txt$/i);
@@ -75,7 +96,9 @@ window.BookSources = (() => {
     archive: {
       label: 'Internet Archive',
       async search(q) {
-        const query = `(${q}) AND mediatype:texts AND NOT access-restricted-item:true`;
+        // Quotes, colons and brackets are search syntax on archive.org; plain words find the same items.
+        const words = q.replace(/[^\p{L}\p{N}\s]+/gu, ' ').trim() || q;
+        const query = `(${words}) AND mediatype:texts AND NOT access-restricted-item:true`;
         const d = await json(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=year&fl[]=downloads&sort[]=downloads+desc&rows=20&output=json`);
         return d.response.docs.map((b) => ({
           source: 'archive', id: 'ia' + b.identifier, title: Array.isArray(b.title) ? b.title[0] : b.title,

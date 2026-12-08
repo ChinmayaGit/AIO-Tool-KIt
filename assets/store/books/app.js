@@ -14,7 +14,9 @@
   const arts = wd.db.collection('articles');
   const catalogsDb = wd.db.collection('catalogs');
   const FORMATS = ['epub', 'pdf', 'txt', 'fb2', 'cbz', 'html', 'htm', 'md'];
-  const UNSUPPORTED = { mobi: 'MOBI', azw: 'AZW', azw3: 'AZW3', cbr: 'CBR', djvu: 'DjVu', kfx: 'KFX' };
+  const UNSUPPORTED = { mobi: 'MOBI', azw: 'AZW', azw3: 'AZW3', djvu: 'DjVu', kfx: 'KFX' };
+  // Comic archives other than ZIP are unpacked once and kept as CBZ, which the reader opens.
+  const COMIC_ARCHIVES = ['cbr', 'cb7', 'cbt', 'rar'];
   const today = () => new Date().toLocaleDateString('en-CA');
   const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const fmtDur = (s) => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; };
@@ -89,7 +91,7 @@
     const view = $('libView').value;
     const meta = (b) => `${b.series ? `<div class="wd-small wd-muted wd-ellipsis">${esc(b.series)}${b.seriesIndex ? ' #' + esc(b.seriesIndex) : ''}</div>` : ''}`;
     if (!list.length) {
-      $('shelf').innerHTML = `<div class="wd-empty"><div class="wd-empty-icon">📚</div>${all.length ? 'No books match.' : 'Your library is empty. Add EPUB, PDF, CBZ, FB2 or text files, or find free books in Discover.'}</div>`;
+      $('shelf').innerHTML = `<div class="wd-empty"><div class="wd-empty-icon">📚</div>${all.length ? 'No books match.' : 'Your library is empty. Add EPUB, PDF, comics (CBZ, CBR, CB7), FB2 or text files, or find free books in Discover.'}</div>`;
       return;
     }
     if (view === 'list') {
@@ -293,11 +295,20 @@
   async function importFiles(files, opts = {}) {
     const skipped = [];
     let added = 0, dup = 0;
-    const known = new Set(all.map((b) => b.path));
+    const known = new Set(all.flatMap((b) => [b.path, b.originalPath]).filter(Boolean));
     const hashes = new Set(all.map((b) => b.hash).filter(Boolean));
     const folderShelves = {};
-    for (const [i, f] of files.entries()) {
+    const failed = [];
+    for (let [i, f] of files.entries()) {
       if (UNSUPPORTED[f.ext]) { skipped.push(`${f.name} (${UNSUPPORTED[f.ext]})`); continue; }
+      if (COMIC_ARCHIVES.includes(f.ext)) {
+        if (known.has(f.path)) { dup++; continue; }
+        $('sub').textContent = `Unpacking ${i + 1} of ${files.length}: ${f.name}`;
+        try {
+          const saved = await comicToCbz((await wd.files.url(f.path)).url, f.name, (k) => ($('sub').textContent = `Unpacking ${f.name}: ${Math.round(k * 100)}%`));
+          f = { name: saved.name, ext: 'cbz', path: saved.path, size: saved.size, originalPath: f.path, dir: f.dir };
+        } catch (e) { failed.push(`${f.name}: ${e.message}`); continue; }
+      }
       if (!FORMATS.includes(f.ext)) continue;
       if (known.has(f.path)) { dup++; continue; }
       $('sub').textContent = `Adding ${i + 1} of ${files.length}: ${f.name}`;
@@ -305,7 +316,7 @@
       const { hash, buf } = f.size < 300 * 1048576 ? await sha256(url) : { hash: null, buf: null };
       if (hash && hashes.has(hash)) { dup++; continue; }
       const m = buf ? await metaFor(f, buf) : { title: f.name.replace(/\.[^.]+$/, '') };
-      const doc = { ...m, format: f.ext === 'htm' ? 'html' : f.ext, path: f.path, size: f.size, hash, source: 'local', progress: 0, status: 'unread', shelves: [], tags: [] };
+      const doc = { ...m, format: f.ext === 'htm' ? 'html' : f.ext, path: f.path, ...(f.originalPath ? { originalPath: f.originalPath } : {}), size: f.size, hash, source: 'local', progress: 0, status: 'unread', shelves: [], tags: [] };
       if (opts.root && opts.keepFolders) {
         const rel = f.path.slice(opts.root.length + 1).split(/[\\/]/).slice(0, -1);
         if (rel.length) {
@@ -320,12 +331,13 @@
     }
     await renderLibrary();
     toast(`${added ? `Added ${added} book${added === 1 ? '' : 's'}` : 'No new books'}${dup ? ` · ${dup} already in your library` : ''}`, added ? 'ok' : undefined);
+    if (failed.length) toast(`Could not open ${failed.slice(0, 3).join(' · ')}`, 'error');
     if (skipped.length) toast(`Not supported yet — convert these to EPUB first (for example with Calibre): ${skipped.slice(0, 4).join(', ')}${skipped.length > 4 ? '…' : ''}`, 'error');
   }
-  $('addLocal').onclick = async () => { try { const fs = await wd.files.pick({ extensions: [...FORMATS, ...Object.keys(UNSUPPORTED)], multiple: true, remember: true }); if (fs && fs.length) await importFiles(fs); } catch (e) { fail(e); } };
+  $('addLocal').onclick = async () => { try { const fs = await wd.files.pick({ extensions: [...FORMATS, ...COMIC_ARCHIVES, ...Object.keys(UNSUPPORTED)], multiple: true, remember: true }); if (fs && fs.length) await importFiles(fs); } catch (e) { fail(e); } };
   $('addFolder').onclick = async () => {
     try {
-      const r = await wd.files.pickFolder({ extensions: [...FORMATS, ...Object.keys(UNSUPPORTED)] });
+      const r = await wd.files.pickFolder({ extensions: [...FORMATS, ...COMIC_ARCHIVES, ...Object.keys(UNSUPPORTED)] });
       if (!r) return;
       const nested = r.files.some((f) => f.path.slice(r.path.length + 1).split(/[\\/]/).length > 1);
       const keepFolders = nested && confirm('Make a shelf for each sub-folder?\n\nOK keeps the folder structure as shelves; Cancel adds everything to one list.');
@@ -494,6 +506,34 @@
     btn.disabled = false;
     btn.textContent = label;
   });
+  /** Unpacks a CBR/CB7/CBT (any archive libarchive reads) and saves its pages as a CBZ in Comics/. */
+  async function comicToCbz(url, name, onProgress) {
+    const blob = await (await fetch(url)).blob();
+    const base64 = await ComicArchive.toCbz(blob, onProgress);
+    return wd.files.save({ name: name.replace(/\.[^.]+$/, '') + '.cbz', base64, subdir: 'Comics' });
+  }
+
+  /** Downloads loose comic pages (or pages inside a CBR on archive.org) and saves them as one CBZ. */
+  async function packComic(pages, name, progress) {
+    const zip = new JSZip();
+    const width = String(pages.length).length;
+    let done = 0, next = 0;
+    const worker = async () => {
+      while (next < pages.length) {
+        const i = next++;
+        const r = await wd.net.fetch(pages[i], { as: 'base64', maxBytes: 40 * 1024 * 1024, timeout: 90 });
+        if (!r.ok || !r.base64) throw new Error(`Page ${i + 1} did not download (HTTP ${r.status})`);
+        const ext = (decodeURIComponent(pages[i]).match(/\.(jpe?g|png|webp|gif)$/i) || [, 'jpg'])[1].toLowerCase();
+        zip.file(`${String(i + 1).padStart(width, '0')}.${ext}`, r.base64, { base64: true });
+        progress(`Page ${++done} of ${pages.length}`);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, pages.length) }, worker));
+    progress('Saving…');
+    const base64 = await zip.generateAsync({ type: 'base64', compression: 'STORE' });
+    return wd.files.save({ name, base64, subdir: 'Books' });
+  }
+
   /** Tries each source of a merged result until one yields a downloadable file (EPUB > PDF > TXT). */
   async function download(r, progress, headers) {
     const cands = [r.main, ...r.alts].sort((a, b) => (RANK[a.source] ?? 9) - (RANK[b.source] ?? 9));
@@ -505,14 +545,23 @@
       try {
         progress('Finding file…');
         const formats = c.formats && c.formats.length ? c.formats : await c.resolve();
-        const f = ['epub', 'pdf', 'cbz', 'fb2', 'txt'].map((t) => formats.find((x) => x.type === t)).find(Boolean);
+        const f = ['epub', 'cbz', 'pdf', 'cbr', 'fb2', 'txt'].map((t) => formats.find((x) => x.type === t)).find(Boolean);
         if (!f) throw new Error('No readable format offered.');
         const safe = `${c.title}${c.author ? ' - ' + c.author.split(',')[0] : ''}`.replace(/[\\/:*?"<>|]/g, '').slice(0, 120);
-        const d = await wd.net.download(f.url, { name: `${safe}.${f.type}`, subdir: 'Books', headers, onProgress: (p) => progress(p.total ? `${Math.round((p.received / p.total) * 100)}%` : wd.ui.formatBytes(p.received)) });
-        const fileInfo = { name: d.name || `${safe}.${f.type}`, ext: f.type, path: d.path, size: d.size || 0 };
+        const d = f.type === 'cbr'
+          ? await (async () => {
+            const raw = await wd.net.download(f.url, { name: `${safe}.cbr`, subdir: 'Comics', onProgress: (p) => progress(p.total ? `${Math.round((p.received / p.total) * 100)}%` : wd.ui.formatBytes(p.received)) });
+            progress('Unpacking…');
+            try { return await comicToCbz((await wd.files.url(raw.path)).url, `${safe}.cbr`, (k) => progress(`Unpacking ${Math.round(k * 100)}%`)); } finally { wd.files.remove(raw.path).catch(() => {}); }
+          })()
+          : f.pages
+          ? await packComic(typeof f.pages === 'function' ? await f.pages() : f.pages, `${safe}.cbz`, progress)
+          : await wd.net.download(f.url, { name: `${safe}.${f.type}`, subdir: 'Books', headers, onProgress: (p) => progress(p.total ? `${Math.round((p.received / p.total) * 100)}%` : wd.ui.formatBytes(p.received)) });
+        const ext = f.type === 'cbr' ? 'cbz' : f.type;
+        const fileInfo = { name: d.name || `${safe}.${ext}`, ext, path: d.path, size: d.size || 0 };
         let m = {};
         try { const url = (await wd.files.url(d.path)).url; const { hash, buf } = await sha256(url); m = buf ? await metaFor(fileInfo, buf) : {}; m.hash = hash; } catch {}
-        return books.insert({ ...m, title: c.title || m.title, author: c.author || m.author || '', year: c.year, cover: m.cover || c.cover || null, format: f.type, path: d.path, source: c.source, sourceId: c.id, progress: 0, status: 'unread', shelves: [], tags: [], series: c.series || m.series || '', seriesIndex: c.seriesIndex || m.seriesIndex || '' });
+        return books.insert({ ...m, title: c.title || m.title, author: c.author || m.author || '', year: c.year, cover: m.cover || c.cover || null, format: ext, path: d.path, source: c.source, sourceId: c.id, progress: 0, status: 'unread', shelves: [], tags: [], series: c.series || m.series || '', seriesIndex: c.seriesIndex || m.seriesIndex || '' });
       } catch (err) { lastErr = err; }
     }
     throw lastErr || new Error('Could not download this book');
