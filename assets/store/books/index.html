@@ -6,67 +6,340 @@
   <title>Books</title>
   <link rel="stylesheet" href="/__webdeck/ui.css">
   <style>
-    .results { display: flex; flex-direction: column; gap: 8px; }
-    .book { display: flex; gap: 12px; align-items: center; background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 10px; padding: 10px; }
-    .cover { width: 54px; height: 80px; border-radius: 4px; object-fit: cover; background: var(--wd-surface-2); flex: none; display: grid; place-items: center; font-size: 22px; }
-    .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px; }
-    .shelf .item { cursor: pointer; }
-    .shelf .item .cover { width: 100%; height: auto; aspect-ratio: 2/3; font-size: 40px; box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+    :root { --hl-yellow: #facc15; --hl-green: #4ade80; --hl-blue: #60a5fa; --hl-red: #f87171; --hl-orange: #fb923c; --hl-purple: #c084fc; }
+    .bar-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .bar-row .wd-input, .bar-row .wd-select { width: auto; }
+    .lib-wrap { display: grid; grid-template-columns: 200px 1fr; gap: 18px; }
+    .shelves { display: flex; flex-direction: column; gap: 2px; }
+    .shelves button { all: unset; cursor: pointer; padding: 7px 10px; border-radius: 10px; font-size: 13px; display: flex; gap: 8px; align-items: center; }
+    .shelves button:hover { background: var(--wd-glass); }
+    .shelves button.on { background: var(--wd-glass-strong); color: var(--wd-accent); font-weight: 600; }
+    .shelves .n { margin-left: auto; font-size: 11px; color: var(--wd-muted); }
+    .shelves .h { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--wd-muted); padding: 12px 10px 4px; }
+    .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 18px; }
+    .shelf.compact { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px; }
+    .shelf .item { cursor: pointer; position: relative; }
+    .cover { border-radius: 6px; object-fit: cover; background: var(--wd-surface-2); display: grid; place-items: center; font-size: 34px; overflow: hidden; }
+    .shelf .item .cover { width: 100%; aspect-ratio: 2/3; box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+    .cover.gen { background: linear-gradient(160deg, var(--c1, #7c2d12), var(--c2, #1c1917)); color: #fff; font: 600 13px/1.25 Georgia, serif; padding: 10px; text-align: center; place-items: center; }
     .shelf .item .t { font-size: 13px; font-weight: 600; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .bar { height: 3px; background: var(--wd-surface-2); border-radius: 2px; margin-top: 4px; }
-    .bar div { height: 100%; background: var(--wd-accent); border-radius: 2px; }
+    .shelf.compact .item .t, .shelf.compact .item .a { display: none; }
+    .shelf .item .fav { position: absolute; top: 6px; right: 6px; font-size: 14px; text-shadow: 0 1px 3px #000; }
+    .shelf .item .more { position: absolute; top: 4px; left: 4px; opacity: 0; background: rgba(0,0,0,.6); color: #fff; border: 0; border-radius: 8px; padding: 2px 8px; cursor: pointer; }
+    .shelf .item:hover .more { opacity: 1; }
+    .pbar { height: 3px; background: var(--wd-surface-2); border-radius: 2px; margin-top: 4px; }
+    .pbar div { height: 100%; background: var(--wd-accent); border-radius: 2px; }
+    .lrow { display: flex; gap: 12px; align-items: center; padding: 8px; border-bottom: 1px solid var(--wd-border); cursor: pointer; }
+    .lrow .cover { width: 40px; height: 60px; font-size: 18px; flex: none; }
+    .lrow:hover { background: var(--wd-glass); }
+    .results { display: flex; flex-direction: column; gap: 8px; }
+    .book { display: flex; gap: 12px; align-items: center; background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 12px; padding: 10px; }
+    .book .cover { width: 54px; height: 80px; flex: none; font-size: 22px; }
+    .strip { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; }
+    .strip .card { width: 120px; flex: none; cursor: pointer; }
+    .strip .card .cover { width: 120px; height: 180px; }
+    .strip .card .t { font-size: 12px; font-weight: 600; margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .h2 { font-size: 15px; font-weight: 700; margin: 18px 0 10px; display: flex; align-items: center; gap: 8px; }
     .src { font-size: 11px; }
-    #reader { position: fixed; inset: 0; background: var(--rd-bg, #faf7f0); color: var(--rd-fg, #222); z-index: 50; display: flex; flex-direction: column; }
+    .stars { color: var(--wd-amber); letter-spacing: 1px; cursor: pointer; }
+    .hl-card { background: var(--wd-surface); border: 1px solid var(--wd-border); border-left: 4px solid var(--c); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+    .hl-card q { display: block; font: 15px/1.55 Georgia, serif; quotes: none; }
+    .hl-card .note { margin-top: 6px; font-size: 13px; color: var(--wd-muted); border-left: 2px solid var(--wd-border); padding-left: 8px; white-space: pre-wrap; }
+    .hl-card .meta { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--wd-muted); margin-top: 6px; flex-wrap: wrap; }
+    .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 2px solid transparent; cursor: pointer; }
+    .dot.on { border-color: var(--wd-text); }
+    .stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .tile { background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 14px; padding: 12px 14px; }
+    .tile b { display: block; font-size: 22px; }
+    .tile span { font-size: 12px; color: var(--wd-muted); }
+    .heat { display: grid; grid-template-rows: repeat(7, 13px); grid-auto-flow: column; grid-auto-columns: 13px; gap: 3px; }
+    .heat i { border-radius: 3px; background: var(--wd-surface-2); }
+    .goal { height: 8px; background: var(--wd-surface-2); border-radius: 4px; overflow: hidden; margin: 6px 0 2px; }
+    .goal div { height: 100%; background: var(--wd-green); }
+    .feeds-wrap { display: grid; grid-template-columns: 230px 1fr; gap: 18px; }
+    .art { display: flex; gap: 12px; padding: 10px; border-bottom: 1px solid var(--wd-border); cursor: pointer; }
+    .art:hover { background: var(--wd-glass); }
+    .art.read .t { color: var(--wd-muted); font-weight: 400; }
+    .art .t { font-weight: 600; }
+    .art img { width: 96px; height: 64px; object-fit: cover; border-radius: 6px; flex: none; }
+    dialog { background: var(--wd-surface); color: var(--wd-text); border: 1px solid var(--wd-glass-border); border-radius: 20px; padding: 20px; width: min(540px, calc(100vw - 32px)); box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+    dialog::backdrop { background: rgba(5,4,3,.7); }
+    dialog h2 { font-size: 17px; margin: 0 0 12px; }
+    dialog label { display: block; font-size: 12px; color: var(--wd-muted); margin: 10px 0 4px; }
+    .menu { position: fixed; z-index: 90; background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 12px; padding: 4px; min-width: 190px; box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+    .menu button { all: unset; display: block; width: calc(100% - 20px); padding: 8px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+    .menu button:hover { background: var(--wd-glass-strong); }
+
+    /* ---------------- reader */
+    #reader { position: fixed; inset: 0; background: var(--rd-bg); color: var(--rd-fg); z-index: 50; display: flex; flex-direction: column; --rd-bg: #faf7f0; --rd-fg: #222; --rd-ui: rgba(0,0,0,.06); --rd-line: rgba(0,0,0,.12); }
     #reader[hidden] { display: none; }
-    #reader .top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: rgba(0,0,0,.06); }
-    #reader .top button { background: transparent; border: 1px solid rgba(0,0,0,.15); color: inherit; border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
-    #reader .stage { flex: 1; overflow: auto; position: relative; }
+    #reader.dark { --rd-ui: rgba(255,255,255,.07); --rd-line: rgba(255,255,255,.14); }
+    #reader .top, #reader .bottom { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--rd-ui); transition: opacity .2s; }
+    #reader.immersive .top, #reader.immersive .bottom { opacity: 0; pointer-events: none; }
+    .rb { background: transparent; border: 1px solid var(--rd-line); color: inherit; border-radius: 8px; padding: 5px 9px; cursor: pointer; font: 13px var(--wd-font); white-space: nowrap; }
+    .rb:hover, .rb.on { background: var(--rd-line); }
+    #reader .main { flex: 1; display: flex; min-height: 0; position: relative; }
+    #stage { flex: 1; overflow: auto; position: relative; filter: brightness(var(--rd-bright, 1)); }
+    #stage.paged { overflow: hidden; }
     #viewer { width: 100%; height: 100%; }
-    #pdfStage { display: flex; justify-content: center; padding: 16px; }
-    #pdfStage canvas { box-shadow: 0 4px 20px rgba(0,0,0,.25); max-width: 100%; height: auto; }
-    #textStage { max-width: 720px; margin: 0 auto; padding: 32px 24px; font: 18px/1.7 Georgia, serif; white-space: pre-wrap; }
-    .nav-zone { position: absolute; top: 0; bottom: 0; width: 12%; z-index: 2; cursor: pointer; }
+    #pdfStage { display: flex; flex-direction: column; align-items: center; padding: 16px; gap: 16px; }
+    .pdfpage { position: relative; box-shadow: 0 4px 20px rgba(0,0,0,.25); background: #fff; }
+    .pdfpage canvas { display: block; }
+    .pdfpage .textLayer { position: absolute; inset: 0; overflow: hidden; line-height: 1; opacity: 1; }
+    .pdfpage .textLayer span, .pdfpage .textLayer br { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+    .pdfpage .textLayer ::selection { background: rgba(0, 100, 255, .3); }
+    .pdfpage .hls { position: absolute; inset: 0; pointer-events: none; }
+    .pdfpage .hls div { position: absolute; mix-blend-mode: multiply; opacity: .4; }
+    #flowStage { max-width: var(--rd-width, 720px); margin: 0 auto; padding: 32px 24px 80px; font-family: var(--rd-font, Georgia, serif); font-size: var(--rd-size, 18px); line-height: var(--rd-lh, 1.7); text-align: var(--rd-align, start); }
+    #flowStage.pre { white-space: pre-wrap; }
+    #flowStage img { max-width: 100%; height: auto; }
+    #flowStage h1, #flowStage h2, #flowStage h3 { line-height: 1.3; }
+    #flowStage mark { color: inherit; border-radius: 2px; cursor: pointer; }
+    #flowStage a { color: inherit; }
+    #comicStage { display: flex; flex-direction: column; align-items: center; min-height: 100%; }
+    #comicStage img { max-width: 100%; display: block; }
+    #comicStage.single { justify-content: center; height: 100%; }
+    #comicStage.single img { max-height: 100%; object-fit: contain; }
+    .nav-zone { position: absolute; top: 0; bottom: 0; width: 14%; z-index: 3; cursor: pointer; }
+    .nav-zone.l { left: 0; } .nav-zone.r { right: 0; }
+    #side { width: 340px; max-width: 86vw; border-left: 1px solid var(--rd-line); background: var(--rd-bg); display: flex; flex-direction: column; min-height: 0; }
+    #side[hidden] { display: none; }
+    #side .tabs { display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid var(--rd-line); }
+    #sideBody { flex: 1; overflow: auto; padding: 8px 12px; font: 14px/1.45 var(--wd-font); }
+    #sideBody .toc { all: unset; display: block; padding: 6px 8px; border-radius: 6px; cursor: pointer; width: calc(100% - 16px); }
+    #sideBody .toc:hover { background: var(--rd-ui); }
+    #sideBody .toc.cur { font-weight: 700; }
+    #sideBody .an { padding: 8px; border-radius: 8px; border-left: 3px solid var(--c, transparent); margin-bottom: 6px; background: var(--rd-ui); cursor: pointer; }
+    #sideBody .an q { quotes: none; font-family: Georgia, serif; }
+    #sideBody .an .n { opacity: .75; font-size: 12px; margin-top: 4px; white-space: pre-wrap; }
+    #sideBody .hit { padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    #sideBody .hit:hover { background: var(--rd-ui); }
+    #sideBody .hit b { background: rgba(250, 204, 21, .45); color: inherit; }
+    #pop { position: fixed; z-index: 70; display: flex; gap: 4px; align-items: center; background: #1f1d1a; color: #fff; border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.4); font: 13px var(--wd-font); }
+    #pop[hidden] { display: none; }
+    #pop button { background: transparent; color: #fff; border: 0; padding: 4px 7px; border-radius: 6px; cursor: pointer; font: inherit; }
+    #pop button:hover { background: rgba(255,255,255,.12); }
+    #pop .dot { width: 16px; height: 16px; }
+    #aa { position: absolute; right: 12px; top: 52px; z-index: 60; width: 300px; background: var(--wd-surface); color: var(--wd-text); border: 1px solid var(--wd-border); border-radius: 16px; padding: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.45); font: 13px var(--wd-font); }
+    #aa[hidden] { display: none; }
+    #aa .r { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+    #aa .r > span:first-child { width: 78px; color: var(--wd-muted); font-size: 12px; }
+    #aa .seg { display: flex; flex: 1; gap: 3px; }
+    #aa .seg button { flex: 1; background: var(--wd-surface-2); color: var(--wd-text); border: 1px solid var(--wd-border); border-radius: 8px; padding: 5px 4px; cursor: pointer; font: 12px var(--wd-font); }
+    #aa .seg button.on { border-color: var(--wd-accent); color: var(--wd-accent); }
+    #aa input[type=range] { flex: 1; }
+    #rProg { flex: 1; }
+    #ttsBar { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 60; background: #1f1d1a; color: #fff; border-radius: 14px; padding: 6px 8px; display: flex; gap: 6px; align-items: center; font: 13px var(--wd-font); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+    #ttsBar[hidden] { display: none; }
+    #ttsBar button, #ttsBar select { background: rgba(255,255,255,.1); color: #fff; border: 0; border-radius: 8px; padding: 5px 9px; cursor: pointer; font: inherit; }
+    #defBox { position: fixed; z-index: 75; width: min(380px, 92vw); max-height: 50vh; overflow: auto; background: var(--wd-surface); color: var(--wd-text); border: 1px solid var(--wd-border); border-radius: 14px; padding: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.5); font: 14px/1.45 var(--wd-font); }
+    #defBox[hidden] { display: none; }
+    .rsvp { position: absolute; inset: 0; z-index: 65; background: var(--rd-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
+    .rsvp[hidden] { display: none; }
+    .rsvp .w { font: 44px/1 var(--wd-mono); letter-spacing: .02em; min-height: 1.2em; }
+    .rsvp .w em { color: #e11d48; font-style: normal; }
+    @media (max-width: 760px) {
+      .lib-wrap, .feeds-wrap { grid-template-columns: 1fr; }
+      .shelves { flex-direction: row; overflow-x: auto; }
+      .shelves .h { display: none; }
+      .shelves button { white-space: nowrap; }
+      .hide-sm { display: none !important; }
+      #side { position: absolute; right: 0; top: 0; bottom: 0; z-index: 20; }
+      #aa { right: 6px; left: 6px; width: auto; }
+      .wd-header .wd-tabs { overflow-x: auto; max-width: 100%; }
+    }
   </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:1100px">
+  <div class="wd-app">
     <div class="wd-header">
       <div class="wd-icon">📚</div>
-      <div><h1>Books</h1><div class="wd-sub">Gutenberg · Standard Ebooks · Open Library · Internet Archive</div></div>
+      <div><h1>Books</h1><div class="wd-sub" id="sub">Read, highlight and keep your notes</div></div>
       <div class="wd-spacer"></div>
-      <div class="wd-tabs"><button class="wd-tab" data-tab="discover" aria-selected="true">Discover</button><button class="wd-tab" data-tab="library" aria-selected="false">My library</button></div>
+      <div class="wd-tabs" id="tabs">
+        <button class="wd-tab" data-tab="library" aria-selected="true">Library</button>
+        <button class="wd-tab" data-tab="discover" aria-selected="false">Discover</button>
+        <button class="wd-tab" data-tab="feeds" aria-selected="false">Feeds</button>
+        <button class="wd-tab" data-tab="workbench" aria-selected="false">Workbench</button>
+        <button class="wd-tab" data-tab="stats" aria-selected="false">Stats</button>
+      </div>
     </div>
-    <section id="discover">
-      <form id="sForm" class="wd-row" style="margin-bottom:10px"><input class="wd-input wd-grow" id="q" placeholder="Search title or author, e.g. Pride and Prejudice, Tolstoy, Sherlock…"><button class="wd-btn wd-btn-primary">Search all libraries</button></form>
-      <div class="wd-row wd-small" id="srcs" style="margin-bottom:12px"></div>
-      <div class="results" id="results"><div class="wd-empty"><div class="wd-empty-icon">🔎</div>Search millions of free, public-domain books.</div></div>
+
+    <!-- Library -->
+    <section id="library">
+      <div class="lib-wrap">
+        <div class="shelves" id="shelves"></div>
+        <div>
+          <div class="bar-row">
+            <input class="wd-input wd-grow" id="libQ" placeholder="Search title, author, series or tag" style="min-width:160px">
+            <select class="wd-select" id="libSort"><option value="read">Last read</option><option value="added">Date added</option><option value="title">Title</option><option value="author">Author</option><option value="progress">Progress</option><option value="rating">Rating</option><option value="series">Series</option></select>
+            <select class="wd-select" id="libView"><option value="grid">Grid</option><option value="compact">Compact</option><option value="list">List</option></select>
+            <button class="wd-btn" id="addFolder">Add folder</button>
+            <button class="wd-btn wd-btn-primary" id="addLocal">Add books</button>
+          </div>
+          <div id="shelf"></div>
+        </div>
+      </div>
     </section>
-    <section id="library" hidden>
-      <div class="wd-row" style="margin-bottom:14px"><span class="wd-muted wd-small wd-grow" id="libSub"></span><button class="wd-btn" id="addLocal">Add e-books from this computer</button></div>
-      <div class="shelf" id="shelf"></div>
+
+    <!-- Discover -->
+    <section id="discover" hidden>
+      <div class="bar-row" id="catTabs"></div>
+      <div id="discFree">
+        <form id="sForm" class="bar-row"><input class="wd-input wd-grow" id="q" placeholder="Search free books: title, author or subject"><button class="wd-btn wd-btn-primary">Search</button></form>
+        <div class="wd-row wd-small" id="srcs" style="margin-bottom:10px;flex-wrap:wrap;gap:12px"></div>
+        <div class="results" id="results"></div>
+        <div id="front"></div>
+      </div>
+      <div id="discOpds" hidden>
+        <div class="bar-row"><button class="wd-btn wd-btn-sm" id="opBack">←</button><b id="opTitle" class="wd-grow wd-ellipsis"></b><form id="opSearch" class="wd-row" style="gap:6px" hidden><input class="wd-input" id="opQ" placeholder="Search this catalog"><button class="wd-btn wd-btn-sm">Search</button></form><button class="wd-btn wd-btn-sm wd-btn-ghost" id="opRemove">Remove catalog</button></div>
+        <div id="opBody"></div>
+      </div>
     </section>
+
+    <!-- Feeds -->
+    <section id="feeds" hidden>
+      <div class="feeds-wrap">
+        <div>
+          <form id="feedForm" class="wd-row" style="gap:6px;margin-bottom:10px"><input class="wd-input" id="feedUrl" placeholder="Site or feed URL"><button class="wd-btn wd-btn-primary">Add</button></form>
+          <div class="shelves" id="feedList"></div>
+          <div class="wd-row" style="margin-top:12px;gap:6px;flex-wrap:wrap"><button class="wd-btn wd-btn-sm" id="feedRefresh">Refresh all</button><button class="wd-btn wd-btn-sm wd-btn-ghost" id="feedOpml">Import OPML</button></div>
+          <label class="wd-small wd-muted" style="display:block;margin-top:12px">Keep articles
+            <select class="wd-select" id="feedKeep" style="margin-top:4px"><option value="0">Forever</option><option value="15">15 days</option><option value="30">30 days</option><option value="60">60 days</option><option value="90">90 days</option></select></label>
+        </div>
+        <div>
+          <div class="bar-row"><input class="wd-input wd-grow" id="artQ" placeholder="Search articles"><select class="wd-select" id="artFilter"><option value="all">All</option><option value="unread">Unread</option><option value="fav">Favorites</option></select><button class="wd-btn wd-btn-sm" id="markAll">Mark all read</button></div>
+          <div id="articles"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Workbench -->
+    <section id="workbench" hidden>
+      <div class="bar-row">
+        <div class="wd-tabs" id="wbTabs"><button class="wd-tab" data-wb="highlight" aria-selected="true">Highlights</button><button class="wd-tab" data-wb="note" aria-selected="false">Notes</button><button class="wd-tab" data-wb="bookmark" aria-selected="false">Bookmarks</button><button class="wd-tab" data-wb="vocab" aria-selected="false">Vocabulary</button></div>
+        <select class="wd-select" id="wbBook"></select>
+        <span id="wbColors" class="wd-row" style="gap:4px"></span>
+        <input class="wd-input wd-grow" id="wbQ" placeholder="Search" style="min-width:120px">
+        <button class="wd-btn" id="wbExport">Export Markdown</button>
+      </div>
+      <div id="wbList"></div>
+    </section>
+
+    <!-- Stats -->
+    <section id="stats" hidden></section>
   </div>
 
+  <!-- Reader -->
   <div id="reader" hidden>
     <div class="top">
-      <button id="rClose">← Library</button>
-      <b id="rTitle" class="wd-ellipsis" style="flex:1"></b>
-      <span id="rPos" class="wd-small"></span>
-      <button id="rSmaller" title="Smaller text">A−</button><button id="rBigger" title="Bigger text">A+</button>
-      <button id="rTheme" title="Theme">◐</button>
-      <button id="rPrev">‹</button><button id="rNext">›</button>
+      <button class="rb" id="rClose" title="Back to library (Esc)">←</button>
+      <button class="rb" id="rToc" title="Contents (T)">☰</button>
+      <b id="rTitle" class="wd-ellipsis" style="flex:1;font:600 14px var(--wd-font)"></b>
+      <button class="rb" id="rSearch" title="Search in book (/)">⌕</button>
+      <button class="rb" id="rNotes" title="Highlights and bookmarks">✎</button>
+      <button class="rb" id="rBookmark" title="Bookmark this page (B)">🔖</button>
+      <button class="rb hide-sm" id="rTts" title="Read aloud">🔊</button>
+      <button class="rb hide-sm" id="rRsvp" title="Speed reader">⚡</button>
+      <button class="rb" id="rAa" title="Reading settings">Aa</button>
+      <button class="rb hide-sm" id="rFull" title="Full screen (F)">⛶</button>
     </div>
-    <div class="stage" id="stage">
-      <div id="viewer"></div>
-      <div id="pdfStage" hidden></div>
-      <div id="textStage" hidden></div>
+    <div class="main">
+      <div id="stage">
+        <div id="viewer" hidden></div>
+        <div id="pdfStage" hidden></div>
+        <div id="flowStage" hidden></div>
+        <div id="comicStage" hidden></div>
+        <div class="nav-zone l" id="zoneL"></div><div class="nav-zone r" id="zoneR"></div>
+      </div>
+      <div id="side" hidden>
+        <div class="tabs"><button class="rb" data-st="toc">Contents</button><button class="rb" data-st="notes">Notes</button><button class="rb" data-st="search">Search</button><div class="wd-spacer"></div><button class="rb" id="sideClose">✕</button></div>
+        <div id="sideBody"></div>
+      </div>
+      <div class="rsvp" id="rsvp" hidden>
+        <div class="w" id="rsvpWord"></div>
+        <div class="wd-row" style="gap:6px;font:13px var(--wd-font)"><button class="rb" id="rsvpPlay">▶</button><input type="range" id="rsvpWpm" min="150" max="900" step="25" value="350"><span id="rsvpWpmL">350 wpm</span><button class="rb" id="rsvpClose">Close</button></div>
+      </div>
+      <div id="ttsBar" hidden><button id="ttsPause">❚❚</button><select id="ttsVoice" style="max-width:180px"></select><select id="ttsRate"><option value="0.8">0.8×</option><option value="1" selected>1×</option><option value="1.2">1.2×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><button id="ttsStop">■</button></div>
+      <div id="aa" hidden></div>
     </div>
+    <div class="bottom">
+      <button class="rb" id="rPrev">‹</button>
+      <input type="range" id="rProg" min="0" max="1000" value="0">
+      <span id="rPos" style="font:12px var(--wd-font);min-width:70px;text-align:right"></span>
+      <button class="rb" id="rNext">›</button>
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:44px;text-align:center;font:11px var(--wd-font);opacity:.6;pointer-events:none" id="rChap"></div>
   </div>
+
+  <div id="pop" hidden></div>
+  <div id="defBox" hidden></div>
+
+  <dialog id="dlgBook">
+    <h2>Book details</h2>
+    <form method="dialog" id="bkForm">
+      <label>Title</label><input class="wd-input" id="bkTitle">
+      <label>Author</label><input class="wd-input" id="bkAuthor">
+      <div class="wd-row" style="gap:8px"><div style="flex:3"><label>Series</label><input class="wd-input" id="bkSeries"></div><div style="flex:1"><label>Number</label><input class="wd-input" id="bkIdx" inputmode="decimal" placeholder="2.5"></div></div>
+      <label>Tags (comma separated)</label><input class="wd-input" id="bkTags">
+      <label>Shelves</label><div id="bkShelves" class="wd-row" style="flex-wrap:wrap;gap:10px"></div>
+      <div class="wd-row" style="margin-top:16px"><button class="wd-btn wd-btn-danger wd-btn-sm" value="delete" id="bkDelete">Remove from library</button><div class="wd-spacer"></div><button class="wd-btn" value="cancel">Cancel</button><button class="wd-btn wd-btn-primary" value="save">Save</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgShelf">
+    <h2 id="shTitle">New shelf</h2>
+    <form method="dialog" id="shForm">
+      <label>Name</label><input class="wd-input" id="shName" required>
+      <label><input type="checkbox" id="shSmart"> Smart shelf (fills itself from rules)</label>
+      <div id="shRulesBox" hidden>
+        <div class="wd-row" style="gap:6px;margin:6px 0"><span class="wd-small">Match</span><select class="wd-select" id="shMatch" style="width:auto"><option value="all">all rules</option><option value="any">any rule</option></select></div>
+        <div id="shRules"></div><button type="button" class="wd-btn wd-btn-sm" id="shAddRule">＋ Rule</button>
+      </div>
+      <div class="wd-row" style="margin-top:16px"><button class="wd-btn wd-btn-danger wd-btn-sm" value="delete" id="shDelete">Delete shelf</button><div class="wd-spacer"></div><button class="wd-btn" value="cancel">Cancel</button><button class="wd-btn wd-btn-primary" value="save">Save</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgOpds">
+    <h2>Add a catalog (OPDS)</h2>
+    <p class="wd-small wd-muted">Calibre, Kavita, Komga, COPS, your library or any OPDS 1 or 2 feed. Sign-in details stay on this device.</p>
+    <form method="dialog" id="odForm">
+      <label>Catalog URL</label><input class="wd-input" id="odUrl" placeholder="https://example.org/opds" required>
+      <label>Name (optional)</label><input class="wd-input" id="odName">
+      <div class="wd-row" style="gap:8px"><div style="flex:1"><label>User (optional)</label><input class="wd-input" id="odUser" autocomplete="off"></div><div style="flex:1"><label>Password</label><input class="wd-input" id="odPass" type="password" autocomplete="off"></div></div>
+      <p class="wd-small" id="odErr" style="color:var(--wd-red)"></p>
+      <div class="wd-row" style="margin-top:10px"><div class="wd-spacer"></div><button class="wd-btn" value="cancel" formnovalidate>Cancel</button><button class="wd-btn wd-btn-primary" id="odOk" value="ok">Add</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgNote">
+    <h2>Note</h2>
+    <q id="ntQuote" style="display:block;font:14px/1.5 Georgia,serif;margin-bottom:8px;quotes:none;opacity:.8"></q>
+    <textarea class="wd-input" id="ntText" rows="5" placeholder="Your thoughts…"></textarea>
+    <div class="wd-row" style="margin-top:12px"><button class="wd-btn wd-btn-danger wd-btn-sm" id="ntDelete">Delete highlight</button><div class="wd-spacer"></div><button class="wd-btn" id="ntCancel">Cancel</button><button class="wd-btn wd-btn-primary" id="ntSave">Save</button></div>
+  </dialog>
+
+  <dialog id="dlgCard" style="width:min(620px,96vw)">
+    <h2>Share card</h2>
+    <div class="wd-row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><select class="wd-select" id="cdSize" style="width:auto"><option value="square">Square 1080×1080</option><option value="story">Story 1080×1920</option></select><select class="wd-select" id="cdTheme" style="width:auto"><option value="dark">Dark</option><option value="sepia">Sepia</option><option value="tinted">Tinted</option><option value="light">Light</option></select></div>
+    <canvas id="cdCanvas" style="width:100%;border-radius:12px;background:#000"></canvas>
+    <div class="wd-row" style="margin-top:12px"><div class="wd-spacer"></div><button class="wd-btn" id="cdClose">Close</button><button class="wd-btn" id="cdCopy">Copy image</button><button class="wd-btn wd-btn-primary" id="cdSave">Save PNG</button></div>
+  </dialog>
+
+  <dialog id="dlgGoals">
+    <h2>Reading goals</h2>
+    <label>Minutes a day</label><input class="wd-input" id="glDaily" type="number" min="0" max="600">
+    <label>Books this year</label><input class="wd-input" id="glYear" type="number" min="0" max="1000">
+    <label><input type="checkbox" id="glRemind"> Remind me if I haven't read today (8 pm)</label>
+    <div class="wd-row" style="margin-top:14px"><div class="wd-spacer"></div><button class="wd-btn" id="glCancel">Cancel</button><button class="wd-btn wd-btn-primary" id="glSave">Save</button></div>
+  </dialog>
 
   <script src="/__webdeck/vendor/jszip.min.js"></script>
   <script src="/__webdeck/vendor/epub.min.js"></script>
   <script src="/__webdeck/vendor/pdf.min.js"></script>
   <script src="sources.js"></script>
+  <script src="opds.js"></script>
+  <script src="reader.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

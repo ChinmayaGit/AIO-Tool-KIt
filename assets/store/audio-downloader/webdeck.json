@@ -1,0 +1,34 @@
+{
+  "id": "audio-downloader",
+  "name": "Audio Downloader",
+  "version": "1.0.0",
+  "description": "Search songs, albums and artists, or paste a link (YouTube, YouTube Music, SoundCloud, Bandcamp, Apple Music, Deezer, Spotify playlists) and get properly tagged audio: title, artist, album, track numbers, cover art and synced lyrics, filed as Artist / Album. Download whole albums or a discography, import CSV or M3U lists, pick another recording when the match is wrong, and browse, de-duplicate and export your downloads as M3U8.",
+  "category": "Downloaders",
+  "icon": "music",
+  "color": "#14B8A6",
+  "permissions": [
+    "tools",
+    "files",
+    "net",
+    "notify",
+    "link"
+  ],
+  "platforms": [
+    "macos",
+    "windows",
+    "linux",
+    "android",
+    "ios"
+  ],
+  "requires": [
+    "yt-dlp",
+    "ffmpeg"
+  ],
+  "author": "WebDeck",
+  "upstream": {
+    "repo": "mornyeapp/Mornye",
+    "license": "LGPL-3.0",
+    "baseline": "v5.5.1",
+    "uses": "features"
+  }
+}

@@ -6,7 +6,6 @@ import 'package:toolkit/data/models/backend_requirement.dart';
 import 'package:toolkit/data/models/installed_app.dart';
 import 'package:toolkit/data/repositories/app_repository.dart';
 import 'package:toolkit/data/services/archive_extractor_service.dart';
-import 'package:toolkit/data/services/github_service.dart';
 import 'package:toolkit/data/services/local_server_service.dart';
 import 'package:toolkit/data/services/storage_service.dart';
 import 'package:toolkit/ui/features/catalog/view_models/catalog_view_model.dart';
@@ -32,7 +31,6 @@ void main() {
 
     final storage = StorageService(customBaseDir: tempDir);
     final repository = AppRepository(
-      gitHubService: GitHubService(),
       extractorService: ArchiveExtractorService(),
       storageService: storage,
       serverService: LocalServerService(),
@@ -61,19 +59,15 @@ void main() {
 
     await tester.pump();
 
-    // Default: store-first empty state, sideloading hidden.
-    expect(find.text('Toolkit'), findsOneWidget);
+    // Store-first empty state; no web-app sideloading or backup on Home.
+    expect(find.text('AIO Tool Kit'), findsOneWidget);
     expect(find.text('No apps yet'), findsOneWidget);
     expect(find.text('Browse the Store'), findsOneWidget);
-    expect(find.text('Add from GitHub'), findsNothing);
+    expect(find.text('Install web app'), findsNothing);
+    expect(find.byTooltip('Backup & Restore'), findsNothing);
 
     await tester.tap(find.text('Browse the Store'));
     expect(nav.value, ShellNavigation.store);
-
-    // Developer mode brings back sideloading.
-    await tester.runAsync(() => settings.setDeveloperMode(true));
-    await tester.pump();
-    expect(find.text('Add from GitHub'), findsOneWidget);
   });
 
   testWidgets('AppCard displays Stop beside Play when running, and Launch when stopped',
@@ -107,7 +101,6 @@ void main() {
             onUninstall: () {},
             onOpenBrowser: () {},
             onUpdateIcon: () {},
-            onCheckUpdate: () {},
           ),
         ),
       ),
@@ -137,7 +130,6 @@ void main() {
             onUninstall: () {},
             onOpenBrowser: () {},
             onUpdateIcon: () {},
-            onCheckUpdate: () {},
           ),
         ),
       ),

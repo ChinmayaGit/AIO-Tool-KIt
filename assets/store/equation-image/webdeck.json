@@ -1,0 +1,11 @@
+{
+  "id": "equation-image",
+  "name": "Equation to Image",
+  "version": "1.0.0",
+  "description": "Type LaTeX math (or chemistry with \\ce) and save it as a tightly cropped PNG, JPG or SVG for papers, slides and reports. Transparent backgrounds, any colour and resolution. Works offline.",
+  "category": "Documents",
+  "icon": "math",
+  "color": "#0EA5E9",
+  "permissions": ["files"],
+  "author": "WebDeck"
+}

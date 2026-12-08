@@ -8,41 +8,10 @@ import 'package:toolkit/data/models/installed_app.dart';
 import 'package:toolkit/data/repositories/app_repository.dart';
 import 'package:toolkit/data/services/archive_extractor_service.dart';
 import 'package:toolkit/data/services/demo_apps_factory.dart';
-import 'package:toolkit/data/services/github_service.dart';
 import 'package:toolkit/data/services/local_server_service.dart';
 import 'package:toolkit/data/services/storage_service.dart';
 
 void main() {
-  group('GitHubService Tests', () {
-    final service = GitHubService();
-
-    test('parses owner/repo shorthand', () {
-      final coords = service.parseInput('flutter/gallery');
-      expect(coords.owner, 'flutter');
-      expect(coords.repo, 'gallery');
-      expect(coords.isDirectZip, isFalse);
-    });
-
-    test('parses full github.com URL', () {
-      final coords = service.parseInput('https://github.com/excalidraw/excalidraw.git');
-      expect(coords.owner, 'excalidraw');
-      expect(coords.repo, 'excalidraw');
-      expect(coords.isDirectZip, isFalse);
-    });
-
-    test('parses direct zip url', () {
-      final coords = service.parseInput('https://example.com/builds/my-app-v1.zip');
-      expect(coords.owner, 'direct');
-      expect(coords.repo, 'my-app-v1');
-      expect(coords.isDirectZip, isTrue);
-      expect(coords.directZipUrl, 'https://example.com/builds/my-app-v1.zip');
-    });
-
-    test('throws FormatException on malformed input', () {
-      expect(() => service.parseInput('   '), throwsFormatException);
-    });
-  });
-
   group('Multi-Framework Support & SPA Routing Tests', () {
     late Directory tempDir;
     late StorageService storage;
@@ -169,32 +138,6 @@ void main() {
       await repository.stopApp(app.id);
     });
 
-    test('Supports Sideloading from Local Directory directly', () async {
-      final localBuildDir = Directory('${tempDir.path}/local_angular_build/dist/my-app');
-      await localBuildDir.create(recursive: true);
-
-      final indexFile = File('${localBuildDir.path}/index.html');
-      await indexFile.writeAsString('<!DOCTYPE html><html><body><app-root></app-root></body></html>');
-
-      final jsFile = File('${localBuildDir.path}/runtime-es2015.js');
-      await jsFile.writeAsString('console.log("angular");');
-
-      final app = await repository.installFromLocalDirectory(
-        sourceDir: localBuildDir,
-        customName: 'Imported Angular App',
-      );
-
-      expect(app.name, 'Imported Angular App');
-      expect(app.framework, 'Angular');
-
-      final instance = await repository.launchApp(app);
-      final res = await http.get(Uri.parse(instance.launchUrl));
-      expect(res.statusCode, 200);
-      expect(res.body, contains('app-root'));
-
-      await repository.stopApp(app.id);
-    });
-
     test('Correctly serves nested subfolder archives (like GitHub main.zip) without 404', () async {
       final appDir = Directory('${tempDir.path}/nested_repo_app');
       final nestedFolder = Directory('${appDir.path}/MyRepo-main/public');
@@ -263,93 +206,6 @@ void main() {
 
       final restoredApps = await restoreRepo.getInstalledApps();
       expect(restoredApps.isNotEmpty, isTrue);
-    });
-
-    test('Detects Python companion script, SQLite DB, and backend port like PlayStorePurchaseTracker', () async {
-      final appDir = Directory('${tempDir.path}/play_store_tracker');
-      await appDir.create(recursive: true);
-
-      // Create index.html with the message seen in PlayStorePurchaseTracker
-      final indexHtml = File('${appDir.path}/index.html');
-      await indexHtml.writeAsString('''
-<!DOCTYPE html>
-<html>
-<body>
-  <h1>No apps yet</h1>
-  <p>The library is stored on disk. Run python3 serve.py and open http://127.0.0.1:8765 — do not open this HTML file in the browser.</p>
-</body>
-</html>
-''');
-
-      // Create serve.py that uses sqlite3
-      final servePy = File('${appDir.path}/serve.py');
-      await servePy.writeAsString('''
-import sqlite3
-import http.server
-
-PORT = 8765
-db = sqlite3.connect("library.db")
-print(f"Starting server on port {PORT}")
-''');
-
-      // Create dummy library.db SQLite database file
-      final dbFile = File('${appDir.path}/library.db');
-      await dbFile.writeAsString('SQLite format 3\x00');
-
-      // Inspect directory using ArchiveExtractorService
-      final bundleInfo = await extractor.inspectDirectory(appDir);
-
-      expect(bundleInfo.backendRequirement, isNotNull);
-      final req = bundleInfo.backendRequirement!;
-      expect(req.requiresPython, isTrue);
-      expect(req.pythonScript, 'serve.py');
-      expect(req.hasDatabase, isTrue);
-      expect(req.databasePath, contains('library.db'));
-      expect(req.backendPort, 8765);
-      expect(req.setupInstructions, contains('python3 serve.py'));
-      expect(req.setupInstructions, contains('8765'));
-
-      // Check port probing on an unused port
-      final isListening = await repository.isPortListening(59876);
-      expect(isListening, isFalse);
-
-      // Check port probing on an active HTTP server
-      final testServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      testServer.listen((req) {
-        req.response.statusCode = HttpStatus.ok;
-        req.response.write('OK');
-        req.response.close();
-      });
-      final activeListening = await repository.isPortListening(testServer.port);
-      expect(activeListening, isTrue);
-      await testServer.close(force: true);
-
-      // Install and verify backendRequirement is saved on InstalledApp
-      final app = await repository.installFromLocalDirectory(
-        sourceDir: appDir,
-        customName: 'PlayStorePurchaseTracker',
-      );
-
-      expect(app.backendRequirement, isNotNull);
-      expect(app.backendRequirement!.requiresPython, isTrue);
-      expect(app.backendRequirement!.backendPort, 8765);
-
-      // Verify resolveBackendRequirement returns the requirement
-      final resolved = await repository.resolveBackendRequirement(app);
-      expect(resolved, isNotNull);
-      expect(resolved!.backendPort, 8765);
-
-      // Verify startCompanionBackend can start with requirement parameter
-      // even if app model had null backendRequirement
-      final appWithoutReq = app.copyWith(backendRequirement: null);
-      await repository.startCompanionBackend(
-        appWithoutReq,
-        requirement: resolved,
-      );
-      expect(repository.isCompanionRunning(app.id), isTrue);
-
-      await repository.stopCompanionBackend(app.id);
-      expect(repository.isCompanionRunning(app.id), isFalse);
     });
 
     test('Ignores Vite node_modules server.js and prefers dist over public docs', () async {
@@ -461,81 +317,5 @@ export default function App() {
       expect(req.setupInstructions, contains('npm run dev'));
     });
 
-    test('Serves uncompiled TypeScript/Vite web apps with Service Worker JIT transpile and extensionless module resolution', () async {
-      final appDir = Directory('${tempDir.path}/raw_ts_game');
-      await appDir.create(recursive: true);
-
-      final indexFile = File('${appDir.path}/index.html');
-      await indexFile.writeAsString('''
-<!doctype html>
-<html>
-  <head><title>Mario TypeScript</title></head>
-  <body>
-    <canvas id="game"></canvas>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
-</html>
-''');
-
-      final mainTs = File('${appDir.path}/src/main.ts');
-      await mainTs.parent.create(recursive: true);
-      await mainTs.writeAsString('''
-import "./ui/style.css";
-import { Game } from "./runtime/game";
-export const score: number = 100;
-''');
-
-      final styleCss = File('${appDir.path}/src/ui/style.css');
-      await styleCss.parent.create(recursive: true);
-      await styleCss.writeAsString('body { background: black; }');
-
-      final gameTs = File('${appDir.path}/src/runtime/game.ts');
-      await gameTs.parent.create(recursive: true);
-      await gameTs.writeAsString('export class Game { start() { return "ready"; } }');
-
-      final app = await repository.installFromLocalDirectory(
-        sourceDir: appDir,
-        customName: 'MarioTypeScriptGame',
-      );
-
-      final instance = await repository.launchApp(app);
-      expect(instance.port, greaterThan(0));
-
-      final client = HttpClient();
-
-      // 1. Verify index.html injection
-      final indexReq = await client.getUrl(Uri.parse(instance.launchUrl));
-      final indexRes = await indexReq.close();
-      expect(indexRes.statusCode, HttpStatus.ok);
-      final indexBody = await utf8.decodeStream(indexRes);
-      expect(indexBody, contains('data-webdeck-module="/src/main.ts"'));
-      expect(indexBody, contains('/webdeck-sw.js'));
-      expect(indexRes.headers.value('service-worker-allowed'), '/');
-
-      // 2. Verify Service Worker script delivery
-      final swReq = await client.getUrl(Uri.parse('http://127.0.0.1:${instance.port}/webdeck-sw.js'));
-      final swRes = await swReq.close();
-      expect(swRes.statusCode, HttpStatus.ok);
-      expect(swRes.headers.contentType?.mimeType, 'application/javascript');
-      final swBody = await utf8.decodeStream(swRes);
-      expect(swBody, contains('handleTranspile'));
-      expect(swBody, contains('/webdeck/babel.min.js'));
-
-      // 3. Verify Babel Standalone delivery
-      final babelReq = await client.getUrl(Uri.parse('http://127.0.0.1:${instance.port}/webdeck/babel.min.js'));
-      final babelRes = await babelReq.close();
-      expect(babelRes.statusCode, HttpStatus.ok);
-
-      // 4. Verify extensionless file resolution for ./runtime/game -> ./runtime/game.ts
-      final gameReq = await client.getUrl(Uri.parse('http://127.0.0.1:${instance.port}/src/runtime/game'));
-      final gameRes = await gameReq.close();
-      expect(gameRes.statusCode, HttpStatus.ok);
-      expect(gameRes.headers.value('x-webdeck-transpile'), 'true');
-      final gameBody = await utf8.decodeStream(gameRes);
-      expect(gameBody, contains('export class Game'));
-
-      client.close();
-      await repository.stopApp(app.id);
-    });
   });
 }

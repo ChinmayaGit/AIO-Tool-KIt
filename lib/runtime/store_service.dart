@@ -356,7 +356,7 @@ class StoreService extends ChangeNotifier {
 
   Future<Map<String, Uint8List>> _downloadCloud(StoreEntry entry) async {
     final c = cloud;
-    if (c == null) throw StateError('Toolkit Cloud is not available');
+    if (c == null) throw StateError('AIO Tool Kit Cloud is not available');
     final bytes = await c.downloadSubmission(entry.cloudPath!);
     final expected = entry.sha256?.toLowerCase();
     if (expected != null && sha256.convert(bytes).toString() != expected) {

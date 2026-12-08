@@ -16,7 +16,6 @@ class AppCard extends StatelessWidget {
   final VoidCallback onUninstall;
   final VoidCallback onOpenBrowser;
   final VoidCallback onUpdateIcon;
-  final VoidCallback onCheckUpdate;
   final VoidCallback? onBackendConsole;
 
   const AppCard({
@@ -29,7 +28,6 @@ class AppCard extends StatelessWidget {
     required this.onUninstall,
     required this.onOpenBrowser,
     required this.onUpdateIcon,
-    required this.onCheckUpdate,
     this.onBackendConsole,
   });
 
@@ -40,7 +38,6 @@ class AppCard extends StatelessWidget {
     onUninstall: onUninstall,
     onOpenBrowser: onOpenBrowser,
     onUpdateIcon: onUpdateIcon,
-    onCheckUpdate: onCheckUpdate,
     onBackendConsole: onBackendConsole,
   );
 
@@ -74,7 +71,7 @@ class AppCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onLaunch,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(22),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -423,7 +420,6 @@ class AppMenuActions {
   final VoidCallback onUninstall;
   final VoidCallback onOpenBrowser;
   final VoidCallback onUpdateIcon;
-  final VoidCallback onCheckUpdate;
   final VoidCallback? onBackendConsole;
 
   const AppMenuActions({
@@ -433,7 +429,6 @@ class AppMenuActions {
     required this.onUninstall,
     required this.onOpenBrowser,
     required this.onUpdateIcon,
-    required this.onCheckUpdate,
     this.onBackendConsole,
   });
 
@@ -461,8 +456,6 @@ class AppMenuActions {
         Platform.isAndroid ? 'Add to Home Screen' : 'Create App Shortcut',
       ),
     _item('update_icon', Icons.image, 'Update App Icon'),
-    if (!app.isWebShortcut)
-      _item('check_update', Icons.system_update, 'Check for Updates'),
     if (onBackendConsole != null &&
         app.backendRequirement?.hasRequirements == true)
       _item('backend', Icons.dns_rounded, 'Backend Console'),
@@ -482,8 +475,6 @@ class AppMenuActions {
     switch (value) {
       case 'update_icon':
         onUpdateIcon();
-      case 'check_update':
-        onCheckUpdate();
       case 'backend':
         onBackendConsole?.call();
       case 'browser':

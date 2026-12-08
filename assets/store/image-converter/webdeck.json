@@ -1,8 +1,8 @@
 {
   "id": "image-converter",
   "name": "Image Converter",
-  "version": "1.0.0",
-  "description": "Convert and resize images between JPEG, PNG and WebP in batches, fully offline. Opens HEIC, GIF, BMP, TIFF and anything else your system can display.",
+  "version": "1.9.0",
+  "description": "Two modes. Single image: crop, rotate, flip and straighten, resize by size, percent or social presets, remove the background on-device (with a touch-up brush), compare before and after, see the exact output size, inspect and strip metadata, pick colours and make a favicon pack. Multiple images: the same conversions in bulk (JPEG/PNG/WebP/AVIF/SVG, quality or target size, resize and presets, frame sizes, aspect ratio, rotate, flip and straighten, background removal with a new colour or blurred background, metadata stripping), any image can be opened in the single editor, ZIP download. Nothing is uploaded.",
   "category": "Image",
   "icon": "image",
   "color": "#8B5CF6",

@@ -11,10 +11,10 @@ flutter pub get
 
 echo "==> macOS release"
 flutter build macos --release
-MAC_APP="$ROOT/build/macos/Build/Products/Release/webdeck.app"
+MAC_APP="$ROOT/build/macos/Build/Products/Release/AIO Tool Kit.app"
 if [[ -d "$MAC_APP" ]]; then
-  ditto -c -k --sequesterRsrc --keepParent "$MAC_APP" "$OUT/WebDeck-macos-arm64.zip"
-  echo "Wrote $OUT/WebDeck-macos-arm64.zip"
+  ditto -c -k --sequesterRsrc --keepParent "$MAC_APP" "$OUT/AIO-Tool-Kit-macos-arm64.zip"
+  echo "Wrote $OUT/AIO-Tool-Kit-macos-arm64.zip"
 fi
 
 echo "==> Android APK + App Bundle"

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -11,6 +12,7 @@ import '../../../runtime/settings_service.dart';
 import '../../../runtime/store_service.dart';
 import '../../../runtime/tools_service.dart';
 import '../../core/theme.dart';
+import '../catalog/view_models/catalog_view_model.dart';
 import '../store/extension_builder_sheet.dart';
 import '../../../runtime/cloud_service.dart';
 import '../auth/auth_screen.dart';
@@ -40,10 +42,12 @@ class SettingsScreen extends StatelessWidget {
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
+              constraints: const BoxConstraints(maxWidth: 1100),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const _Header('Backup & restore'),
+                  const _BackupCard(),
                   const _Header('Account'),
                   const _AccountCard(),
                   const _Header('General'),
@@ -52,7 +56,7 @@ class SettingsScreen extends StatelessWidget {
                       children: [
                         SwitchListTile(
                           title: const Text('Background checks'),
-                          subtitle: const Text('Let trackers check prices, games and tickets on a schedule while Toolkit is open.'),
+                          subtitle: const Text('Let trackers check prices, games and tickets on a schedule while AIO Tool Kit is open.'),
                           value: settings.backgroundJobs,
                           onChanged: settings.setBackgroundJobs,
                         ),
@@ -69,14 +73,6 @@ class SettingsScreen extends StatelessWidget {
                           subtitle: const Text('Show curated tech, science, engineering, and research concept feeds in the navigation sidebar.'),
                           value: settings.showFeeds,
                           onChanged: settings.setShowFeeds,
-                        ),
-                        const Divider(height: 1),
-                        SwitchListTile(
-                          title: const Text('Developer mode'),
-                          subtitle: const Text(
-                              'Sideload any web project from GitHub, a zip or a folder, with companion backends and Database Studio.'),
-                          value: settings.developerMode,
-                          onChanged: settings.setDeveloperMode,
                         ),
                       ],
                     ),
@@ -103,7 +99,7 @@ class SettingsScreen extends StatelessWidget {
                   const Card(
                     child: ListTile(
                       leading: Icon(Icons.info_outline),
-                      title: Text('Toolkit'),
+                      title: Text('AIO Tool Kit'),
                       subtitle: Text('Runtime API $kRuntimeApiVersion · build extensions with webdeck.json · Settings → Extensions'),
                     ),
                   ),
@@ -129,6 +125,75 @@ class _Header extends StatelessWidget {
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: WebDeckTheme.textSecondary),
         ),
       );
+}
+
+/// Export every installed app (and its data) to a .zip, or restore from one.
+class _BackupCard extends StatefulWidget {
+  const _BackupCard();
+
+  @override
+  State<_BackupCard> createState() => _BackupCardState();
+}
+
+class _BackupCardState extends State<_BackupCard> {
+  bool _busy = false;
+
+  Future<void> _run(Future<String?> Function() task) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final message = await task();
+      if (message != null) {
+        messenger.showSnackBar(SnackBar(content: Text(message), backgroundColor: WebDeckTheme.accentGreen));
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: WebDeckTheme.accentRed));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _export() => _run(() async {
+        final dir = await FilePicker.getDirectoryPath();
+        if (dir == null || !mounted) return null;
+        final file = await context.read<CatalogViewModel>().exportBackup(Directory(dir));
+        return 'Backup saved: ${file.path}';
+      });
+
+  void _restore() => _run(() async {
+        final result = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['zip']);
+        final path = result?.path;
+        if (path == null || !mounted) return null;
+        final count = await context.read<CatalogViewModel>().restoreBackup(File(path));
+        return 'Restored $count app${count == 1 ? '' : 's'} from backup';
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.file_upload_outlined),
+            title: const Text('Export backup'),
+            subtitle: const Text('Save all installed apps and their data to a .zip file.'),
+            trailing: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
+            enabled: !_busy,
+            onTap: _export,
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.file_download_outlined),
+            title: const Text('Restore from backup'),
+            subtitle: const Text('Bring back apps from a backup .zip.'),
+            enabled: !_busy,
+            onTap: _restore,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ToolsCard extends StatefulWidget {
@@ -225,7 +290,7 @@ class _ToolTile extends StatelessWidget {
       subtitle = installState!.message;
     } else if (status.installed) {
       final where = switch (status.source) {
-        'managed' => 'Installed by Toolkit',
+        'managed' => 'Installed by AIO Tool Kit',
         _ => 'Found on system',
       };
       subtitle = '$where${status.version != null ? ' · ${status.version}' : ''}';
@@ -309,7 +374,7 @@ class _CatalogsCardState extends State<_CatalogsCard> {
         children: [
           const ListTile(
             leading: Icon(Icons.verified_outlined, color: WebDeckTheme.accentGreen),
-            title: Text('Toolkit built-in catalog'),
+            title: Text('AIO Tool Kit built-in catalog'),
             subtitle: Text('Bundled with the app, works offline'),
           ),
           for (final url in settings.catalogUrls) ...[
@@ -377,7 +442,7 @@ class _StorageCard extends StatelessWidget {
           final dir = snap.data;
           return ListTile(
             leading: const Icon(Icons.folder_outlined),
-            title: const Text('Toolkit data folder'),
+            title: const Text('AIO Tool Kit data folder'),
             subtitle: Text(dir?.path ?? '…', maxLines: 2, overflow: TextOverflow.ellipsis),
             trailing: dir == null || !(Platform.isMacOS || Platform.isWindows || Platform.isLinux)
                 ? null
@@ -458,7 +523,7 @@ class _LinkCardState extends State<_LinkCard> {
             title: const Text('Device Link'),
             subtitle: Text(link.running
                 ? 'On as “${link.deviceName}”. Share files, messages and clipboard with your paired devices on this network.'
-                : 'Connect Toolkit on your phone and computers over Wi-Fi: Nearby Share, Messages and Clipboard Sync.'),
+                : 'Connect AIO Tool Kit on your phone and computers over Wi-Fi: shareAnything, Messages and Clipboard Sync.'),
             value: link.enabled,
             onChanged: link.setEnabled,
           ),
@@ -555,7 +620,7 @@ class _AccountCard extends StatelessWidget {
         child: ListTile(
           leading: const CircleAvatar(child: Icon(Icons.person)),
           title: Text(cloud.email ?? 'Signed in'),
-          subtitle: const Text('Signed in. Toolkit opens straight to your apps.'),
+          subtitle: const Text('Signed in. AIO Tool Kit opens straight to your apps.'),
           trailing: TextButton(
             onPressed: () async {
               final ok = await showDialog<bool>(
@@ -563,7 +628,7 @@ class _AccountCard extends StatelessWidget {
                 builder: (ctx) => AlertDialog(
                   backgroundColor: WebDeckTheme.surface,
                   title: const Text('Sign out?'),
-                  content: const Text('This device will continue anonymously, and the login page will show when Toolkit opens.'),
+                  content: const Text('This device will continue anonymously, and the login page will show when AIO Tool Kit opens.'),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
                     FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out')),
@@ -580,7 +645,7 @@ class _AccountCard extends StatelessWidget {
     return Card(
       child: ListTile(
         leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-        title: const Text('Using Toolkit anonymously'),
+        title: const Text('Using AIO Tool Kit anonymously'),
         subtitle: const Text('Create an account to keep your number and data, and skip the login page.'),
         trailing: FilledButton(
           onPressed: () => Navigator.of(context).push(

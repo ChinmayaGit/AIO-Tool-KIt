@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resume Builder</title>
+  <link rel="stylesheet" href="/__webdeck/ui.css">
+  <style>
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+    .tabs { display: flex; gap: 6px; }
+    .tab { font: 600 13px var(--wd-font); padding: 8px 14px; border-radius: 8px; border: 1px solid var(--wd-border); background: var(--wd-surface); color: var(--wd-muted); cursor: pointer; }
+    .tab[aria-selected="true"] { background: rgba(255,107,44,.15); color: var(--wd-accent); border-color: var(--wd-accent); }
+    .sec h3 { margin: 0; font-size: 14px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+    @media (max-width: 520px) { .grid2 { grid-template-columns: 1fr; } }
+    .grid2 .full { grid-column: 1 / -1; }
+    textarea.wd-input { min-height: 76px; resize: vertical; font-family: var(--wd-font); line-height: 1.45; }
+    .entry { border: 1px solid var(--wd-border); border-radius: 10px; padding: 12px; background: var(--wd-surface-2); }
+    .entry-bar { display: flex; gap: 4px; justify-content: flex-end; margin-bottom: 8px; }
+    .side { position: sticky; top: 12px; }
+    @media (max-width: 980px) { .side { position: static; } }
+    .pages { display: flex; flex-direction: column; gap: 12px; align-items: center; max-height: calc(100vh - 230px); overflow: auto; padding: 4px; }
+    @media (max-width: 980px) { .pages { max-height: none; } }
+    .pages canvas { width: 100%; max-width: 640px; height: auto; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.4); border-radius: 2px; }
+    .templates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .tpl { font: 600 12px var(--wd-font); padding: 10px 6px; border-radius: 8px; border: 1px solid var(--wd-border); background: var(--wd-surface-2); color: var(--wd-text); cursor: pointer; }
+    .tpl[aria-pressed="true"] { border-color: var(--wd-accent); color: var(--wd-accent); background: rgba(255,107,44,.12); }
+    textarea#latex { width: 100%; min-height: 560px; resize: vertical; font: 13px/1.5 var(--wd-mono); background: var(--wd-surface-2); color: var(--wd-text); border: 1px solid var(--wd-border); border-radius: 10px; padding: 12px; box-sizing: border-box; tab-size: 2; }
+    .warn { font-size: 12px; }
+    .muted-hint { font-size: 12px; color: var(--wd-muted); }
+  </style>
+</head>
+<body>
+  <div class="wd-app">
+    <div class="wd-header">
+      <div class="wd-icon">🪪</div>
+      <div>
+        <h1>Resume Builder</h1>
+        <div class="wd-sub">Form or LaTeX → a clean PDF · autosaved · offline</div>
+      </div>
+      <div class="wd-spacer"></div>
+      <button class="wd-btn" id="openFolder">Open output folder</button>
+    </div>
+
+    <div class="wd-row" style="margin-bottom:12px">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="form" aria-selected="true">Form builder</button>
+        <button class="tab" role="tab" data-tab="latex" aria-selected="false">LaTeX</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="wd-stack" id="formPane"></div>
+      <div class="wd-stack" id="latexPane" hidden>
+        <div class="wd-card wd-stack">
+          <div class="wd-row">
+            <b class="wd-grow">LaTeX source</b>
+            <select class="wd-select" id="latexTpl" style="width:auto"><option value="">Start from a template…</option></select>
+          </div>
+          <textarea id="latex" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="muted-hint">Supports the usual resume commands: \section, \textbf, \textit, \href, \hfill, itemize/enumerate, center, \hrule, \vspace, tabular rows, font sizes (\small … \Huge) and geometry margins. Unknown commands are listed under the preview.</div>
+        </div>
+      </div>
+
+      <div class="wd-stack side">
+        <div class="wd-card wd-stack">
+          <div id="formOptions" class="wd-stack">
+            <div class="templates" id="templates"></div>
+            <div class="wd-row">
+              <label class="wd-small wd-muted">Accent <input type="color" id="accent" value="#2563EB"></label>
+              <label class="wd-small wd-muted">Text
+                <select class="wd-select" id="density" style="width:auto"><option value="normal">Normal</option><option value="compact">Compact</option><option value="roomy">Roomy</option></select>
+              </label>
+            </div>
+          </div>
+          <div class="wd-row">
+            <label class="wd-small wd-muted">Paper
+              <select class="wd-select" id="paper" style="width:auto"><option value="a4">A4</option><option value="letter">US Letter</option></select>
+            </label>
+            <div class="wd-spacer"></div>
+            <button class="wd-btn wd-btn-primary" id="save">Save PDF</button>
+          </div>
+          <div id="result"></div>
+        </div>
+        <div class="wd-card wd-stack">
+          <div class="wd-row"><b class="wd-grow">Preview</b><span class="wd-small wd-muted" id="pageCount"></span></div>
+          <div class="pages" id="pages"></div>
+          <div class="wd-notice warn" id="warnings" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/__webdeck/vendor/pdf-lib.min.js"></script>
+  <script src="/__webdeck/vendor/pdf.min.js"></script>
+  <script src="layout.js"></script>
+  <script src="latex.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 {
   "id": "bookings",
   "name": "My Bookings & Tickets",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Track flight, train, movie tickets, hotel bookings and doctor appointments. Displays real-time QR/barcodes for quick gate scanning, countdown timers, and calendar export.",
   "category": "Trackers",
   "icon": "booking",

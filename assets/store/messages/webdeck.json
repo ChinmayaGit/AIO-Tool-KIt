@@ -1,13 +1,14 @@
 {
   "id": "messages",
   "name": "Device Chat",
-  "version": "1.0.1",
-  "description": "Chat between your own devices over Wi-Fi, e.g. send a link or note from your phone to your laptop. Messages go directly device-to-device with Device Link and never touch a server.",
+  "version": "1.1.0",
+  "description": "Chat between your own devices over Wi-Fi: replies, reactions, edits, deletes, pinned messages, read receipts, typing indicator, photos and files, search and forwarding. Messages go directly device-to-device with Device Link and never touch a server.",
   "category": "Network",
   "icon": "chat",
   "color": "#16A34A",
   "permissions": [
-    "link"
+    "link",
+    "files"
   ],
   "author": "WebDeck"
 }

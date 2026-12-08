@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/models/installed_app.dart';
 import '../../../runtime/app_icons.dart';
@@ -9,6 +10,7 @@ import '../../../runtime/manifest.dart';
 import '../../../runtime/settings_service.dart';
 import '../../../runtime/store_service.dart';
 import '../../../runtime/tools_service.dart';
+import '../../../runtime/upstream_service.dart';
 import '../../core/theme.dart';
 import '../catalog/view_models/catalog_view_model.dart';
 import '../shell/app_launcher.dart';
@@ -485,7 +487,7 @@ class _StoreScreenState extends State<StoreScreen> {
 
     return SliverAppBar(
       pinned: true,
-      backgroundColor: WebDeckTheme.surface,
+      backgroundColor: WebDeckTheme.bar,
       surfaceTintColor: Colors.transparent,
       titleSpacing: 16,
       title: Row(
@@ -494,7 +496,7 @@ class _StoreScreenState extends State<StoreScreen> {
           const Icon(Icons.storefront, color: WebDeckTheme.primary),
           const SizedBox(width: 10),
           Text(
-            narrow ? 'Store' : 'Toolkit Store',
+            narrow ? 'Store' : '${WebDeckTheme.appName} Store',
             style: const TextStyle(fontWeight: FontWeight.w800),
           ),
         ],
@@ -548,6 +550,21 @@ class _StoreScreenState extends State<StoreScreen> {
           const SizedBox(width: 4),
           squeezeToggle(),
         ],
+        if (context.watch<UpstreamService?>() case final up? when up.all.isNotEmpty)
+          IconButton(
+            tooltip: up.manualUpdates.isEmpty
+                ? 'Upstream projects: all up to date'
+                : 'Upstream projects: ${up.manualUpdates.length} app(s) need a manual update',
+            onPressed: () => showUpstreamDialog(context),
+            icon: Badge(
+              isLabelVisible: up.manualUpdates.isNotEmpty,
+              backgroundColor: WebDeckTheme.amber,
+              label: Text('${up.manualUpdates.length}'),
+              child: up.checking
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.account_tree_outlined),
+            ),
+          ),
         IconButton(
           tooltip: 'Refresh catalogs',
           onPressed: store.loading ? null : store.refresh,
@@ -886,6 +903,11 @@ class _StoreScreenState extends State<StoreScreen> {
                         ),
                       ),
                   ],
+                  if (m.upstream != null) ...[
+                    const SizedBox(height: 12),
+                    const _SectionLabel('Upstream project'),
+                    _UpstreamDetails(appId: m.id, info: m.upstream!),
+                  ],
                   const SizedBox(height: 12),
                   const _SectionLabel('Platforms'),
                   Text(
@@ -1112,6 +1134,7 @@ class _StoreCard extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            _UpstreamMark(appId: m.id),
                             if (entry.essential)
                               Container(
                                 margin: const EdgeInsets.only(left: 6),
@@ -1252,7 +1275,7 @@ class _HeroState extends State<_Hero> {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1F6FEB), Color(0xFF8B5CF6), Color(0xFFEC4899)],
+          colors: [Color(0xFF7A2E12), Color(0xFFD9541F), Color(0xFFF59E0B)],
         ),
       ),
       child: Column(
@@ -1741,6 +1764,7 @@ class _AppTile extends StatelessWidget {
                                   ),
                                 ),
                               ),
+                              _UpstreamMark(appId: m.id),
                               if (entry.essential)
                                 const Text(
                                   ' ★',
@@ -1902,11 +1926,18 @@ class _ListRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      entry.essential ? '${m.name} ★' : m.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            entry.essential ? '${m.name} ★' : m.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        _UpstreamMark(appId: m.id),
+                      ],
                     ),
                     Text(
                       _tagline(m.description),
@@ -2096,6 +2127,184 @@ class _UpcomingTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------------------------- upstream
+
+/// Small orange marker on a Store tile when the project an app follows has a newer release.
+class _UpstreamMark extends StatelessWidget {
+  final String appId;
+  const _UpstreamMark({required this.appId});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<UpstreamService?>()?.forApp(appId);
+    if (s == null || !s.behind) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Tooltip(
+        message: '${upstreamProjectName(s)} ${s.latest} is out (this app follows ${s.baseline}).\n'
+            '${s.automatic ? 'Toolkit updates it by itself.' : 'Needs a manual update.'}',
+        child: const Icon(Icons.update, size: 15, color: WebDeckTheme.amber),
+      ),
+    );
+  }
+}
+
+String upstreamProjectName(UpstreamStatus s) => s.repo.split('/').last;
+
+String _ago(DateTime? t) {
+  if (t == null) return '';
+  final d = DateTime.now().difference(t);
+  if (d.inDays >= 1) return '${d.inDays} day${d.inDays == 1 ? '' : 's'} ago';
+  if (d.inHours >= 1) return '${d.inHours} h ago';
+  return '${d.inMinutes.clamp(0, 59)} min ago';
+}
+
+/// One line about where an app (or tool) stands against its project.
+({String text, Color color, IconData icon}) _upstreamState(UpstreamStatus s) {
+  if (s.latest == null) {
+    return s.error != null
+        ? (text: 'Could not check: ${s.error}', color: WebDeckTheme.accentRed, icon: Icons.error_outline)
+        : (text: 'Not checked yet', color: WebDeckTheme.textSecondary, icon: Icons.schedule);
+  }
+  if (s.automatic) {
+    if (s.baseline.isEmpty) return (text: 'Latest ${s.latest} · not installed on this device', color: WebDeckTheme.textSecondary, icon: Icons.info_outline);
+    if (s.behind) return (text: '${s.latest} is out · installs automatically (now ${s.baseline})', color: WebDeckTheme.amber, icon: Icons.downloading);
+    return (
+      text: s.autoUpdatedTo != null ? 'Updated automatically to ${s.autoUpdatedTo}' : 'Up to date (${s.latest})',
+      color: WebDeckTheme.accentGreen,
+      icon: Icons.check_circle_outline,
+    );
+  }
+  if (s.behind) return (text: '${s.latest} is out · built on ${s.baseline} · needs a manual update', color: WebDeckTheme.amber, icon: Icons.update);
+  return (text: 'Up to date with ${s.latest}', color: WebDeckTheme.accentGreen, icon: Icons.check_circle_outline);
+}
+
+class _UpstreamDetails extends StatelessWidget {
+  final String appId;
+  final UpstreamInfo info;
+  const _UpstreamDetails({required this.appId, required this.info});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<UpstreamService?>()?.forApp(appId);
+    final st = s == null ? null : _upstreamState(s);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: () => launchUrl(Uri.parse(info.url), mode: LaunchMode.externalApplication),
+          child: Text(
+            '${info.repo}${info.license.isNotEmpty ? ' · ${info.license}' : ''}',
+            style: const TextStyle(color: WebDeckTheme.primary, decoration: TextDecoration.underline),
+          ),
+        ),
+        Text(
+          info.uses == 'code'
+              ? 'Ships the project\'s own code.'
+              : 'Re-implements the project\'s features in Toolkit (no code copied), so its new releases are ported by hand.',
+          style: const TextStyle(color: WebDeckTheme.textSecondary, fontSize: 12.5, height: 1.4),
+        ),
+        if (st != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                Icon(st.icon, size: 16, color: st.color),
+                const SizedBox(width: 6),
+                Expanded(child: Text(st.text, style: TextStyle(color: st.color, fontSize: 12.5))),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Every project Toolkit follows, what changed, and which apps need a manual update.
+Future<void> showUpstreamDialog(BuildContext context) => showDialog(
+      context: context,
+      builder: (ctx) {
+        final up = ctx.watch<UpstreamService>();
+        final manual = up.manualUpdates;
+        final last = up.lastChecked;
+        return AlertDialog(
+          backgroundColor: WebDeckTheme.surface,
+          title: const Text('Upstream projects'),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    manual.isEmpty
+                        ? 'Every app is in line with the latest release of the project it follows.'
+                        : 'Needs a manual update: ${manual.map((s) => s.name).join(', ')}. '
+                            'These apps re-implement their project, so new features are ported by hand.',
+                    style: const TextStyle(height: 1.4),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Helper tools (yt-dlp) update by themselves. '
+                    '${last == null ? 'Not checked yet.' : 'Last checked ${_ago(last)}.'}',
+                    style: const TextStyle(color: WebDeckTheme.textSecondary, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final s in up.all) _UpstreamRow(s),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ElevatedButton.icon(
+              onPressed: up.checking ? null : () => up.check(force: true),
+              icon: up.checking
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.refresh, size: 18),
+              label: Text(up.checking ? 'Checking…' : 'Check now'),
+            ),
+          ],
+        );
+      },
+    );
+
+class _UpstreamRow extends StatelessWidget {
+  final UpstreamStatus s;
+  const _UpstreamRow(this.s);
+
+  @override
+  Widget build(BuildContext context) {
+    final st = _upstreamState(s);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(padding: const EdgeInsets.only(top: 2), child: Icon(st.icon, size: 18, color: st.color)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${s.name}${s.automatic ? ' (tool)' : ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(s.repo, style: const TextStyle(color: WebDeckTheme.textSecondary, fontSize: 12)),
+                Text(st.text, style: TextStyle(color: st.color, fontSize: 12.5)),
+              ],
+            ),
+          ),
+          if (s.releaseUrl != null)
+            IconButton(
+              tooltip: 'Open the release on GitHub',
+              icon: const Icon(Icons.open_in_new, size: 18),
+              onPressed: () => launchUrl(Uri.parse(s.releaseUrl!), mode: LaunchMode.externalApplication),
+            ),
+        ],
       ),
     );
   }

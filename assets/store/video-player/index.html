@@ -6,42 +6,175 @@
   <title>Video Player</title>
   <link rel="stylesheet" href="/__webdeck/ui.css">
   <style>
+    .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .top .wd-tabs { margin-left: auto; }
+    .bar-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 14px 0 12px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-    .vid { background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 10px; overflow: hidden; cursor: pointer; }
-    .vid:hover { border-color: #484f58; }
+    .vid { background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 12px; overflow: hidden; cursor: pointer; position: relative; }
+    .vid:hover { border-color: var(--wd-accent); }
     .thumb { aspect-ratio: 16/9; background: #000 center/cover; display: grid; place-items: center; font-size: 34px; position: relative; }
     .thumb .len { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.75); color: #fff; font-size: 11px; padding: 1px 5px; border-radius: 4px; }
     .prog { height: 3px; background: #333; } .prog div { height: 100%; background: #ef4444; }
     .vid .meta { padding: 8px 10px; }
-    #playerWrap { position: fixed; inset: 0; background: #000; z-index: 40; display: flex; flex-direction: column; }
-    #playerWrap[hidden] { display: none; }
-    #playerWrap .top { display: flex; gap: 8px; align-items: center; padding: 8px 12px; color: #fff; background: linear-gradient(#000c, #0000); position: absolute; top: 0; left: 0; right: 0; z-index: 2; transition: opacity .3s; }
-    #playerWrap.idle .top { opacity: 0; }
-    #playerWrap .top button, #playerWrap .top select { background: rgba(255,255,255,.12); border: 0; color: #fff; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: 13px var(--wd-font); }
-    video { width: 100%; height: 100%; background: #000; }
+    .vid .x { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,.6); color: #fff; border: 0; border-radius: 6px; padding: 2px 7px; cursor: pointer; display: none; }
+    .vid:hover .x { display: block; }
+    .hist { display: flex; flex-direction: column; gap: 4px; }
+    .hist .row { display: flex; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+    .hist .row:hover { background: var(--wd-surface-2); }
+    .hist .row img, .hist .row .ph { width: 96px; aspect-ratio: 16/9; border-radius: 6px; object-fit: cover; background: #000; flex: none; display: grid; place-items: center; }
+    .day { font-size: 12px; font-weight: 700; color: var(--wd-muted); text-transform: uppercase; margin: 14px 0 4px; letter-spacing: .05em; }
+
+    /* ---------------- player */
+    #pw { position: fixed; inset: 0; background: #000; z-index: 40; overflow: hidden; color: #fff; user-select: none; }
+    #pw[hidden] { display: none; }
+    #stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+    video { width: 100%; height: 100%; background: #000; transition: transform .2s; }
+    video::cue { background: var(--sub-bg, rgba(0,0,0,.55)); color: var(--sub-color, #fff); font-size: var(--sub-size, 100%); font-family: var(--wd-font); }
+    #pw.idle { cursor: none; }
+    .osc-top, .osc { position: absolute; left: 0; right: 0; transition: opacity .25s; z-index: 3; }
+    #pw.idle .osc-top, #pw.idle .osc { opacity: 0; pointer-events: none; }
+    .osc-top { top: 0; display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: linear-gradient(#000b, #0000); }
+    .osc-top b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+    .osc { bottom: 0; padding: 30px 16px 12px; background: linear-gradient(#0000, #000c); }
+    .pbtn { background: rgba(255,255,255,.1); border: 0; color: #fff; border-radius: 8px; height: 34px; min-width: 34px; padding: 0 9px; cursor: pointer; font: 13px var(--wd-font); display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+    .pbtn:hover { background: rgba(255,255,255,.2); }
+    .pbtn.on { background: var(--wd-accent); }
+    .pbtn.big { height: 42px; min-width: 42px; font-size: 18px; border-radius: 50%; }
+    .ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .ctl .time { font: 12px var(--wd-mono); color: #ddd; min-width: 110px; }
+    .ctl input[type=range] { accent-color: var(--wd-accent); }
+    #seekWrap { position: relative; height: 22px; margin-bottom: 4px; cursor: pointer; }
+    #seekWrap .track { position: absolute; left: 0; right: 0; top: 9px; height: 4px; background: rgba(255,255,255,.25); border-radius: 2px; }
+    #seekWrap:hover .track { height: 6px; top: 8px; }
+    #seekWrap .buf { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255,255,255,.35); border-radius: 2px; }
+    #seekWrap .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--wd-accent); border-radius: 2px; }
+    #seekWrap .ab { position: absolute; top: -2px; bottom: -2px; background: rgba(250,204,21,.35); }
+    #seekWrap .ch { position: absolute; top: -1px; bottom: -1px; width: 2px; background: #fff; opacity: .8; }
+    #seekWrap .bm { position: absolute; top: -6px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #FACC15; }
+    #preview { position: absolute; bottom: 28px; transform: translateX(-50%); pointer-events: none; display: none; text-align: center; }
+    #preview canvas { width: 176px; border-radius: 6px; border: 2px solid rgba(255,255,255,.8); background: #000; display: block; }
+    #preview span { display: inline-block; margin-top: 4px; font: 12px var(--wd-mono); background: rgba(0,0,0,.8); padding: 2px 6px; border-radius: 4px; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .osd { position: absolute; top: 60px; left: 20px; z-index: 4; background: rgba(0,0,0,.6); padding: 6px 12px; border-radius: 8px; font: 600 15px var(--wd-font); pointer-events: none; transition: opacity .3s; }
+    .side { position: absolute; top: 0; right: 0; bottom: 0; width: min(360px, 92vw); background: rgba(18,18,20,.96); z-index: 5; border-left: 1px solid rgba(255,255,255,.12); display: flex; flex-direction: column; color: #eee; }
+    .side header { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .side header h3 { margin: 0; flex: 1; font-size: 15px; }
+    .side .tabs { display: flex; gap: 4px; padding: 8px 10px; flex-wrap: wrap; }
+    .side .body { overflow: auto; padding: 8px 14px 20px; flex: 1; font-size: 13px; }
+    .side label.r { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+    .side .grp { margin: 10px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #999; font-weight: 700; }
+    .side .item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+    .side .item:hover { background: rgba(255,255,255,.08); }
+    .side .item.cur { background: rgba(255,255,255,.14); font-weight: 600; }
+    .side .item .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .side .item .s { color: #999; font: 11px var(--wd-mono); }
+    .side input[type=range] { width: 100%; accent-color: var(--wd-accent); }
+    .side .wd-input, .side .wd-select { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.15); }
+    .rowx { display: flex; align-items: center; gap: 6px; }
+    .rowx > span:first-child { width: 86px; color: #bbb; }
+    /* music mode */
+    #pw.music #stage video { opacity: 0; }
+    #musicArt { position: absolute; inset: 0; display: none; place-items: center; z-index: 1; }
+    #pw.music #musicArt { display: grid; }
+    #musicArt .art { width: min(56vh, 70vw); aspect-ratio: 1; border-radius: 24px; display: grid; place-items: center; font-size: 90px; box-shadow: 0 20px 60px rgba(0,0,0,.6); background: linear-gradient(135deg, #2563EB, #7C3AED); }
+    #pw.music.idle .osc, #pw.music.idle .osc-top { opacity: 1; pointer-events: auto; }
+    dialog { background: var(--wd-surface); color: var(--wd-text); border: 1px solid var(--wd-border); border-radius: 18px; padding: 18px; width: min(560px, 94vw); }
+    dialog::backdrop { background: rgba(0,0,0,.6); }
+    .keys { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; font-size: 13px; }
+    .keys kbd { font: 12px var(--wd-mono); padding: 3px 8px; border: 1px solid var(--wd-border); border-radius: 6px; background: var(--wd-surface-2); cursor: pointer; min-width: 60px; display: inline-block; text-align: center; }
+    .keys kbd.wait { border-color: var(--wd-accent); }
+    @media (max-width: 640px) { .hide-sm { display: none !important; } .ctl .time { min-width: 0; } .top .wd-tabs { margin-left: 0; } }
   </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:1200px">
-    <div class="wd-header">
-      <div class="wd-icon">🎞️</div>
-      <div><h1>Video Player</h1><div class="wd-sub" id="sub">Your videos, resumed where you left off</div></div>
-      <div class="wd-spacer"></div>
-      <button class="wd-btn" id="addFolder">Add folder</button><button class="wd-btn" id="addFiles">Add videos</button>
-    </div>
-    <form class="wd-card wd-row" id="urlForm" style="margin-bottom:14px"><input class="wd-input wd-grow" id="url" placeholder="Or play a link: https://…/video.mp4 or …/stream.m3u8"><button class="wd-btn wd-btn-primary">Play link</button></form>
-    <div class="wd-row" style="margin-bottom:10px"><input class="wd-input" id="filter" placeholder="Filter…" style="max-width:260px"><div class="wd-spacer"></div>
-      <select class="wd-select" id="sort" style="width:auto"><option value="recent">Recently watched</option><option value="name">Name</option><option value="added">Recently added</option></select></div>
-    <div class="grid" id="grid"></div>
-  </div>
-  <div id="playerWrap" hidden>
+  <div class="wd-app">
     <div class="top">
-      <button id="back">← Back</button><b id="ptitle" class="wd-ellipsis" style="flex:1"></b>
-      <select id="speed" title="Speed"></select>
-      <button id="subs">Subtitles…</button><button id="pip">Picture-in-picture</button>
+      <div class="wd-header" style="margin:0">
+        <div class="wd-icon" style="background:#2563EB;color:#fff">🎞️</div>
+        <div><h1>Video Player</h1><div class="wd-sub" id="sub">Your videos, resumed where you left off</div></div>
+      </div>
+      <div class="wd-tabs" id="tabs">
+        <button class="wd-tab" data-view="library" aria-selected="true">Library</button>
+        <button class="wd-tab" data-view="history">History</button>
+      </div>
+      <button class="wd-btn wd-btn-ghost" id="btnKeys" title="Keyboard shortcuts">⌨︎</button>
     </div>
-    <video id="video" controls playsinline></video>
+
+    <section id="v-library">
+      <div class="bar-row">
+        <button class="wd-btn wd-btn-primary" id="addFiles">＋ Add videos or music</button>
+        <button class="wd-btn" id="addFolder">Add folder</button>
+        <form id="urlForm" class="wd-row" style="flex:1;min-width:240px;gap:6px"><input class="wd-input" id="url" placeholder="Or play a link: https://…/video.mp4 or …/stream.m3u8" style="flex:1"><button class="wd-btn">Play link</button></form>
+      </div>
+      <div class="bar-row" style="margin-top:0">
+        <input class="wd-input" id="filter" placeholder="Filter…" style="max-width:220px">
+        <select class="wd-select" id="folderSel" style="width:auto"></select>
+        <div class="wd-spacer"></div>
+        <select class="wd-select" id="sort" style="width:auto"><option value="recent">Recently watched</option><option value="name">Name</option><option value="added">Recently added</option><option value="unwatched">Unwatched first</option></select>
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <section id="v-history" hidden>
+      <div class="bar-row"><input class="wd-input" id="hFilter" placeholder="Search history" style="max-width:260px"><div class="wd-spacer"></div><button class="wd-btn wd-btn-sm wd-btn-ghost" id="hClear">Clear history</button></div>
+      <div class="hist" id="history"></div>
+    </section>
   </div>
+
+  <!-- PLAYER -->
+  <div id="pw" hidden>
+    <div id="stage"><video id="video" playsinline preload="auto"></video></div>
+    <div id="musicArt"><div class="art" id="artBox">🎵</div></div>
+    <div class="osd" id="osd" style="opacity:0"></div>
+    <div class="osc-top">
+      <button class="pbtn" id="back" title="Close (Esc)">←</button>
+      <b id="ptitle"></b>
+      <button class="pbtn hide-sm" id="btnShot" title="Screenshot (S)">📷</button>
+      <button class="pbtn" id="btnPip" title="Picture-in-picture (P)">⧉</button>
+      <button class="pbtn" id="btnPanel" title="Settings (Tab)">⚙︎</button>
+    </div>
+    <div class="osc">
+      <div id="seekWrap"><div class="track"><div class="buf" id="buf"></div><div class="ab" id="abBar" hidden></div><div class="fill" id="fill"></div><div id="marks"></div></div><div id="preview"><canvas id="pvCanvas" width="320" height="180"></canvas><span id="pvTime"></span></div></div>
+      <div class="ctl">
+        <button class="pbtn" id="prev" title="Previous (P)">⏮</button>
+        <button class="pbtn" id="rew" title="Back 10 s">⟲</button>
+        <button class="pbtn big" id="pp" title="Play/Pause (Space)">▶</button>
+        <button class="pbtn" id="fwd" title="Forward 10 s">⟳</button>
+        <button class="pbtn" id="next" title="Next (N)">⏭</button>
+        <span class="time" id="time">0:00 / 0:00</span>
+        <span id="chapName" class="wd-small hide-sm" style="color:#ccc;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span>
+        <button class="pbtn" id="btnMute" title="Mute (M)">🔊</button>
+        <input type="range" id="vol" min="0" max="1" step="0.02" style="width:80px" class="hide-sm">
+        <select class="pbtn" id="speed" title="Speed ([ and ])"></select>
+        <button class="pbtn" id="btnSubs" title="Subtitles (V)">CC</button>
+        <button class="pbtn" id="btnList" title="Playlist (L)">☰</button>
+        <button class="pbtn" id="btnFull" title="Fullscreen (F)">⛶</button>
+      </div>
+    </div>
+    <aside class="side" id="side" hidden>
+      <header><h3 id="sideTitle">Settings</h3><button class="pbtn" id="sideClose">✕</button></header>
+      <div class="tabs" id="sideTabs">
+        <button class="pbtn" data-side="video">Video</button><button class="pbtn" data-side="audio">Audio</button><button class="pbtn" data-side="subs">Subtitles</button><button class="pbtn" data-side="list">Playlist</button><button class="pbtn" data-side="chapters">Chapters</button>
+      </div>
+      <div class="body" id="sideBody"></div>
+    </aside>
+  </div>
+
+  <dialog id="dlgKeys" style="width:min(620px,96vw)">
+    <h2 style="margin-bottom:6px">Keyboard shortcuts</h2>
+    <p class="wd-small wd-muted" style="margin-bottom:12px">Click a key to change it, then press the new key.</p>
+    <div class="keys" id="keyList"></div>
+    <div class="wd-row" style="margin-top:14px"><button class="wd-btn wd-btn-sm" id="keysReset">Reset to defaults</button><div class="wd-spacer"></div><button class="wd-btn wd-btn-primary" id="keysDone">Done</button></div>
+  </dialog>
+
+  <dialog id="dlgSubSearch" style="width:min(680px,96vw)">
+    <h2 style="margin-bottom:8px">Find subtitles online</h2>
+    <form class="wd-row" id="ssForm" style="gap:6px"><input class="wd-input" id="ssQ" style="flex:1"><select class="wd-select" id="ssLang" style="width:auto"></select><button class="wd-btn wd-btn-primary">Search</button></form>
+    <p class="wd-small wd-muted" id="ssInfo" style="margin:8px 0"></p>
+    <div id="ssList" style="max-height:50vh;overflow:auto"></div>
+    <div class="wd-row" style="margin-top:12px"><span class="wd-small wd-muted">From OpenSubtitles.org</span><div class="wd-spacer"></div><button class="wd-btn" id="ssClose">Close</button></div>
+  </dialog>
+
+  <script src="/__webdeck/vendor/hls.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

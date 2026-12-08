@@ -5,14 +5,133 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Device Chat</title>
   <link rel="stylesheet" href="/__webdeck/ui.css">
-  <style>.chat{display:grid;grid-template-columns:220px 1fr;gap:12px;height:calc(100vh - 260px);min-height:360px}@media(max-width:700px){.chat{grid-template-columns:1fr;height:auto}}.peers .wd-item{cursor:pointer}.peers .on{border-color:var(--wd-accent)}.thread{display:flex;flex-direction:column;background:var(--wd-surface);border:1px solid var(--wd-border);border-radius:12px;overflow:hidden}.msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:6px;min-height:240px}.b{max-width:75%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;word-break:break-word}.b.in{background:var(--wd-surface-2);align-self:flex-start}.b.out{background:var(--wd-accent-strong);color:#fff;align-self:flex-end}.b small{display:block;opacity:.6;font-size:10px;margin-top:2px}.compose{display:flex;gap:8px;padding:10px;border-top:1px solid var(--wd-border)}</style>
+  <style>
+    [hidden] { display: none !important; }
+    .chat { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 14px; height: calc(100vh - 150px); min-height: 420px; }
+    .chat > * { min-width: 0; min-height: 0; }
+    .rooms { display: flex; flex-direction: column; gap: 4px; overflow: auto; }
+    .room { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 14px; cursor: pointer; }
+    .room:hover { background: rgba(255,255,255,.05); }
+    .room.on { background: rgba(var(--wd-accent-rgb), .15); }
+    .av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; background: rgba(255,255,255,.07); flex: none; position: relative; }
+    .av .dot { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: #64748b; border: 2px solid var(--wd-bg, #111); }
+    .av .dot.on { background: #22c55e; }
+    .room .nm { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .room .pv { font-size: 12px; color: var(--wd-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge { background: var(--wd-accent); color: #fff; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 1px 7px; flex: none; }
+    .thread { display: flex; flex-direction: column; border: 1px solid var(--wd-glass-border); border-radius: 18px; overflow: hidden; background: rgba(0,0,0,.12); position: relative; }
+    .thead { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--wd-glass-border); }
+    .thead .st { font-size: 12px; color: var(--wd-muted); }
+    .thead .st.typing { color: var(--wd-accent); }
+    .searchbar { display: flex; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--wd-glass-border); align-items: center; }
+    .pinbar { display: flex; gap: 8px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--wd-glass-border); font-size: 13px; cursor: pointer; background: rgba(var(--wd-accent-rgb), .07); }
+    .pinbar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .msgs { flex: 1; overflow: auto; padding: 14px 16px 8px; display: flex; flex-direction: column; gap: 2px; }
+    .day { align-self: center; font-size: 11.5px; color: var(--wd-muted); padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.05); margin: 10px 0 6px; }
+    .m { display: flex; flex-direction: column; max-width: min(78%, 620px); position: relative; margin-top: 2px; }
+    .m.in { align-self: flex-start; align-items: flex-start; }
+    .m.out { align-self: flex-end; align-items: flex-end; }
+    .m.gap { margin-top: 10px; }
+    .b { padding: 8px 12px; border-radius: 16px; white-space: pre-wrap; word-break: break-word; font-size: 14.5px; line-height: 1.45; position: relative; }
+    .m.in .b { background: rgba(255,255,255,.08); border-bottom-left-radius: 6px; }
+    .m.out .b { background: var(--wd-accent-strong, var(--wd-accent)); color: #fff; border-bottom-right-radius: 6px; }
+    .b.deleted { font-style: italic; opacity: .6; background: transparent !important; border: 1px dashed var(--wd-glass-border); color: var(--wd-muted) !important; }
+    .b a { color: inherit; text-decoration: underline; }
+    .b code { font-family: var(--wd-mono); font-size: .9em; background: rgba(0,0,0,.25); padding: 1px 5px; border-radius: 5px; }
+    .b pre { margin: 4px 0; padding: 8px; background: rgba(0,0,0,.3); border-radius: 8px; overflow: auto; white-space: pre; font: 12.5px var(--wd-mono); }
+    .b .quote { display: block; border-left: 3px solid currentColor; padding: 2px 8px; margin-bottom: 6px; opacity: .75; font-size: 12.5px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .b .fwd { display: block; font-size: 11.5px; opacity: .7; margin-bottom: 3px; }
+    .b img.att { display: block; max-width: 100%; max-height: 320px; border-radius: 10px; margin: 2px 0 4px; cursor: zoom-in; }
+    .b .file { display: flex; gap: 10px; align-items: center; padding: 6px 4px; }
+    .b .file .ic { font-size: 24px; }
+    .meta { font-size: 10.5px; color: var(--wd-muted); margin: 2px 6px 0; display: flex; gap: 6px; align-items: center; }
+    .meta .tick { color: var(--wd-accent); }
+    .meta .fail { color: var(--wd-red, #ef4444); cursor: pointer; }
+    .reacts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+    .reacts button { border: 1px solid var(--wd-glass-border); background: rgba(255,255,255,.05); color: var(--wd-text); border-radius: 999px; padding: 1px 8px; font-size: 13px; cursor: pointer; }
+    .reacts button.mine { border-color: var(--wd-accent); background: rgba(var(--wd-accent-rgb), .18); }
+    .acts { position: absolute; top: -16px; display: none; gap: 2px; background: var(--wd-bg, #1a1d24); border: 1px solid var(--wd-glass-border); border-radius: 10px; padding: 2px; z-index: 5; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+    .m.in .acts { right: -8px; transform: translateX(100%); top: 0; }
+    .m.out .acts { left: -8px; transform: translateX(-100%); top: 0; }
+    .m:hover .acts, .m.showacts .acts { display: flex; }
+    .acts button { border: 0; background: none; color: var(--wd-text); cursor: pointer; width: 30px; height: 28px; border-radius: 8px; font-size: 14px; }
+    .acts button:hover { background: rgba(255,255,255,.08); }
+    .m.flash .b { outline: 2px solid var(--wd-accent); outline-offset: 2px; }
+    .m.hit .b { outline: 2px solid #f59e0b; outline-offset: 1px; }
+    .typingrow { font-size: 12px; color: var(--wd-muted); padding: 0 16px 4px; height: 18px; }
+    .compose { border-top: 1px solid var(--wd-glass-border); padding: 8px 10px 10px; }
+    .ctx { display: flex; gap: 8px; align-items: center; font-size: 12.5px; padding: 4px 6px 8px; color: var(--wd-muted); }
+    .ctx span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ctx button { background: none; border: 0; color: var(--wd-muted); cursor: pointer; font-size: 15px; }
+    .crow { display: flex; gap: 6px; align-items: flex-end; }
+    .crow textarea { flex: 1; min-height: 42px; max-height: 180px; resize: none; font: 14.5px/1.4 var(--wd-font, inherit); }
+    .ibtn { border: 0; background: rgba(255,255,255,.06); color: var(--wd-text); width: 42px; height: 42px; border-radius: 12px; cursor: pointer; font-size: 18px; flex: none; }
+    .ibtn:hover { background: rgba(255,255,255,.1); }
+    .pending { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 4px 8px; }
+    .pending .pf { display: flex; gap: 6px; align-items: center; font-size: 12px; padding: 4px 8px; border-radius: 10px; background: rgba(255,255,255,.06); }
+    .pending img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; }
+    .pop { position: fixed; z-index: 60; background: var(--wd-bg, #1a1d24); border: 1px solid var(--wd-glass-border); border-radius: 14px; padding: 6px; box-shadow: 0 14px 36px rgba(0,0,0,.45); }
+    .emojis { display: grid; grid-template-columns: repeat(8, 34px); gap: 2px; max-height: 240px; overflow: auto; }
+    .emojis button { border: 0; background: none; font-size: 20px; height: 34px; border-radius: 8px; cursor: pointer; }
+    .emojis button:hover { background: rgba(255,255,255,.08); }
+    .pop .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--wd-text); padding: 8px 12px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13.5px; }
+    .pop .menu button:hover { background: rgba(var(--wd-accent-rgb), .15); }
+    .drop { position: absolute; inset: 0; background: rgba(var(--wd-accent-rgb), .18); border: 2px dashed var(--wd-accent); border-radius: 18px; display: grid; place-items: center; font-size: 18px; z-index: 10; pointer-events: none; }
+    .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 80; display: grid; place-items: center; cursor: zoom-out; }
+    .lightbox img { max-width: 94vw; max-height: 90vh; border-radius: 10px; }
+    .dlg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 70; padding: 16px; }
+    .dlg .wd-card { max-width: 440px; width: 100%; }
+    .back { display: none; }
+    details.lk > summary { cursor: pointer; color: var(--wd-muted); font-size: 13px; margin-bottom: 8px; }
+    @media (max-width: 760px) {
+      .chat { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 140px); }
+      .chat .thread { display: none; } .chat.open .thread { display: flex; } .chat.open .rooms { display: none; }
+      .back { display: inline-flex; }
+      .m { max-width: 88%; }
+      .m.in .acts, .m.out .acts { top: -34px; transform: none; } .m.in .acts { left: 0; right: auto; } .m.out .acts { right: 0; left: auto; }
+      .m:hover .acts { display: none; } .m.showacts .acts { display: flex; }
+    }
+  </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:960px">
-    <div class="wd-header"><div class="wd-icon">💬</div><div><h1>Device Chat</h1><div class="wd-sub">Device Link · your devices on this Wi-Fi</div></div></div>
-    <div id="setup" style="margin-bottom:14px"></div>
-    <div id="main"></div>
+  <div class="wd-app">
+    <div class="wd-header"><div class="wd-icon">💬</div><div><h1>Device Chat</h1><div class="wd-sub">Device Link · direct, device to device on your Wi-Fi</div></div></div>
+    <div id="setupWrap"><div id="setup" style="margin-bottom:14px"></div></div>
+    <div class="chat" id="chat" hidden>
+      <div class="rooms" id="rooms"></div>
+      <div class="thread" id="thread">
+        <div class="thead">
+          <button class="wd-btn wd-btn-sm back" id="back">‹</button>
+          <div class="av" id="tAv"></div>
+          <div class="wd-grow" style="min-width:0"><div style="font-weight:700" id="tName"></div><div class="st" id="tStatus"></div></div>
+          <button class="wd-btn wd-btn-sm" id="searchBtn" title="Search this chat (Ctrl+F)">🔍</button>
+          <button class="wd-btn wd-btn-sm" id="moreBtn" title="More">⋯</button>
+        </div>
+        <div class="searchbar" id="searchBar" hidden>
+          <input class="wd-input wd-grow" id="q" type="search" placeholder="Search messages…">
+          <span class="wd-small wd-muted" id="qCount"></span>
+          <button class="wd-btn wd-btn-sm" id="qPrev" title="Older">▲</button><button class="wd-btn wd-btn-sm" id="qNext" title="Newer">▼</button>
+          <button class="wd-btn wd-btn-sm" id="qClose">✕</button>
+        </div>
+        <div class="pinbar" id="pinBar" hidden>📌 <span id="pinText"></span><b class="wd-small wd-muted" id="pinCount"></b></div>
+        <div class="msgs" id="msgs"></div>
+        <div class="typingrow" id="typing"></div>
+        <div class="compose">
+          <div class="ctx" id="ctx" hidden><b id="ctxKind"></b><span id="ctxText"></span><button id="ctxX" title="Cancel (Esc)">✕</button></div>
+          <div class="pending" id="pending" hidden></div>
+          <div class="crow">
+            <button class="ibtn" id="attach" title="Send a file or photo">📎</button>
+            <button class="ibtn" id="emojiBtn" title="Emoji">😊</button>
+            <textarea class="wd-input" id="text" rows="1" placeholder="Message… (Enter to send, Shift+Enter for a new line)"></textarea>
+            <button class="ibtn" id="send" title="Send" style="background:var(--wd-accent);color:#fff">➤</button>
+          </div>
+        </div>
+        <div class="drop" id="drop" hidden>Drop to send</div>
+      </div>
+    </div>
   </div>
+  <div class="pop" id="pop" hidden></div>
+  <div class="dlg" id="dlg" hidden><div class="wd-card" id="dlgCard"></div></div>
   <script src="linkkit.js"></script>
   <script src="app.js"></script>
 </body>

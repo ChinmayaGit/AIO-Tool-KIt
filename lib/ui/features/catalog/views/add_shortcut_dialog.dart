@@ -67,7 +67,7 @@ class _AddShortcutDialogState extends State<_AddShortcutDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'Any website, opened inside Toolkit like an app. You can also pin it to your home screen.',
+              'Any website, opened inside AIO Tool Kit like an app. You can also pin it to your home screen.',
               style: TextStyle(color: WebDeckTheme.textSecondary, height: 1.4),
             ),
             const SizedBox(height: 14),

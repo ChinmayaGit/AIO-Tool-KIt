@@ -1,11 +1,21 @@
 {
   "id": "video-player",
   "name": "Video Player",
-  "version": "1.0.0",
-  "description": "Play your videos with a library that remembers where you stopped. Folders, playback speed, subtitles (SRT/VTT), picture-in-picture, keyboard shortcuts, and any MP4 or HLS (.m3u8) link.",
+  "version": "2.0.0",
+  "description": "A player with a library that resumes where you stopped. Seek-bar thumbnails, chapters, bookmarks, A-B loop, frame stepping, speed 0.25–4×, picture tweaks, volume boost and equalizer, subtitles from files, inside the video or found online, playlists, screenshots, custom shortcuts, HLS links, and one-tap conversion for MKV/AVI.",
   "category": "Media",
   "icon": "video",
   "color": "#2563EB",
-  "permissions": ["files"],
-  "author": "WebDeck"
+  "permissions": [
+    "files",
+    "net",
+    "tools"
+  ],
+  "author": "WebDeck",
+  "upstream": {
+    "repo": "iina/iina",
+    "license": "GPL-3.0",
+    "baseline": "v1.5.2",
+    "uses": "features"
+  }
 }

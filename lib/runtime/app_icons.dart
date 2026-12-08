@@ -61,11 +61,13 @@ class AppGlyphs {
     'cloud': Icons.cloud_queue_rounded,
     'booking': Icons.airplane_ticket_rounded,
     'lock': Icons.lock_rounded,
+    'math': Icons.functions_rounded,
+    'resume': Icons.badge_rounded,
   };
 
   static IconData of(String name) => glyphs[name] ?? Icons.apps_rounded;
 
-  static Color parseColor(String hex, [Color fallback = const Color(0xFF388BFD)]) {
+  static Color parseColor(String hex, [Color fallback = const Color(0xFFFF6B2C)]) {
     var h = hex.trim().replaceFirst('#', '');
     if (h.length == 3) h = h.split('').map((c) => '$c$c').join();
     if (h.length == 6) h = 'FF$h';

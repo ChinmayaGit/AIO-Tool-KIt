@@ -4,7 +4,6 @@ import '../../../../data/models/backend_requirement.dart';
 import '../../../../data/models/install_progress.dart';
 import '../../../../data/models/installed_app.dart';
 import '../../../../data/repositories/app_repository.dart';
-import '../../../../data/services/demo_apps_factory.dart';
 import '../../../../data/services/local_server_service.dart';
 import '../../../../runtime/settings_service.dart';
 
@@ -203,39 +202,6 @@ class CatalogViewModel extends ChangeNotifier {
     }
   }
 
-  Future<bool> installFromSource({
-    required String sourceUrl,
-    String? token,
-    String? customName,
-  }) async {
-    _isInstalling = true;
-    _errorMessage = null;
-    _currentInstallProgress = InstallProgress.resolving(sourceUrl);
-    notifyListeners();
-
-    try {
-      _lastInstalledApp = await _repository.installFromSource(
-        sourceInput: sourceUrl,
-        token: token,
-        customName: customName,
-        onProgress: (progress) {
-          _currentInstallProgress = progress;
-          notifyListeners();
-        },
-      );
-      await loadApps();
-      return true;
-    } catch (e) {
-      _errorMessage = e.toString();
-      _currentInstallProgress = InstallProgress.failed(e.toString());
-      notifyListeners();
-      return false;
-    } finally {
-      _isInstalling = false;
-      notifyListeners();
-    }
-  }
-
   Future<bool> installFromLocalZipFile({
     required File zipFile,
     String? customName,
@@ -318,37 +284,6 @@ class CatalogViewModel extends ChangeNotifier {
     }
   }
 
-  Future<bool> checkAndUpdateApp(String appId) async {
-    _isInstalling = true;
-    _errorMessage = null;
-    _currentInstallProgress = const InstallProgress(
-      status: InstallStatus.resolvingRelease,
-      progress: 0.2,
-      message: 'Checking and updating app from source...',
-    );
-    notifyListeners();
-
-    try {
-      await _repository.checkAndUpdateApp(
-        appId,
-        onProgress: (progress) {
-          _currentInstallProgress = progress;
-          notifyListeners();
-        },
-      );
-      await loadApps();
-      return true;
-    } catch (e) {
-      _errorMessage = e.toString();
-      _currentInstallProgress = InstallProgress.failed(e.toString());
-      notifyListeners();
-      return false;
-    } finally {
-      _isInstalling = false;
-      notifyListeners();
-    }
-  }
-
   Future<File> exportBackup(Directory destinationDir) async {
     return await _repository.createBackup(destinationDir);
   }
@@ -357,42 +292,6 @@ class CatalogViewModel extends ChangeNotifier {
     final count = await _repository.restoreBackup(backupZipFile);
     await loadApps();
     return count;
-  }
-
-  Future<bool> installDemoApp() async {
-    _isInstalling = true;
-    _errorMessage = null;
-    _currentInstallProgress = const InstallProgress(
-      status: InstallStatus.extracting,
-      progress: 0.5,
-      message: 'Generating and unpacking built-in Neon Arcade demo...',
-    );
-    notifyListeners();
-
-    try {
-      final zipBytes = DemoAppsFactory.createArcadeDemoZip();
-      _lastInstalledApp = await _repository.installFromBytes(
-        appId: 'neon_arcade_2048',
-        name: 'Neon Arcade 2048',
-        version: '1.0.4',
-        description: 'An offline mini retro web game built directly into Toolkit.',
-        zipBytes: zipBytes,
-        onProgress: (progress) {
-          _currentInstallProgress = progress;
-          notifyListeners();
-        },
-      );
-      await loadApps();
-      return true;
-    } catch (e) {
-      _errorMessage = e.toString();
-      _currentInstallProgress = InstallProgress.failed(e.toString());
-      notifyListeners();
-      return false;
-    } finally {
-      _isInstalling = false;
-      notifyListeners();
-    }
   }
 
   Future<InstalledApp> addWebShortcut({required String name, required String url, required List<int> fallbackIconPng}) async {

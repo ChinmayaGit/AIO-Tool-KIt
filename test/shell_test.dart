@@ -75,9 +75,9 @@ void main() {
 
       nav.value = ShellNavigation.store;
       await tester.pump();
-      expect(store.entries.length, 51);
+      expect(store.entries.length, 54);
       expect(store.categories.take(4), ['Deals', 'PDF', 'Image', 'Video']);
-      expect(find.text(size.width < 480 ? 'Store' : 'Toolkit Store'), findsWidgets);
+      expect(find.text(size.width < 480 ? 'Store' : 'AIO Tool Kit Store'), findsWidgets);
       final scroller = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(find.text('Featured'), 200, scrollable: scroller);
       // Category rows further down offer "See all", which opens the filtered grid.
@@ -91,12 +91,12 @@ void main() {
       expect(find.byTooltip('Back to Store'), findsOneWidget);
       await tester.tap(find.byTooltip('Back to Store'));
       await tester.pump();
-      for (var i = 0; i < 40 && find.text('Media Downloader').evaluate().isEmpty; i++) {
+      for (var i = 0; i < 40 && find.text('Video Downloader').evaluate().isEmpty; i++) {
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -250));
         await tester.pump();
       }
-      expect(find.text('Media Downloader'), findsWidgets);
-      await tester.tap(find.text('Media Downloader').first);
+      expect(find.text('Video Downloader'), findsWidgets);
+      await tester.tap(find.text('Video Downloader').first);
       await tester.pump();
       expect(find.text('Run helper programs (yt-dlp, ffmpeg, pandoc, LibreOffice)'), findsOneWidget);
       await tester.tap(find.text('Close'));
@@ -108,7 +108,8 @@ void main() {
 
       nav.value = ShellNavigation.settings;
       await tester.pump();
-      expect(find.text('Developer mode'), findsOneWidget);
+      expect(find.text('Export backup'), findsOneWidget);
+      expect(find.text('Developer mode'), findsNothing);
       expect(find.text('Background checks'), findsWidgets);
 
       // Leaving Activity marked the inbox read.

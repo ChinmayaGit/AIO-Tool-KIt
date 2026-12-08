@@ -1,11 +1,20 @@
 {
   "id": "iptv",
   "name": "Live TV",
-  "version": "1.0.0",
-  "description": "Watch free, publicly available live TV channels from around the world (from the open iptv-org directory). WebDeck tests every stream and shows only channels that are live right now, by country or category, with favorites.",
+  "version": "2.0.0",
+  "description": "Watch live TV: free channels from the open iptv-org directory (only the ones live right now), your own M3U playlists (link, file or pasted) and Xtream Codes accounts with live TV, movies and series. TV guide (XMLTV and Xtream), favourites across sources, recently watched, resume for movies, quality and audio track choice, radio streams and keyboard channel switching.",
   "category": "Media",
   "icon": "tv",
   "color": "#0EA5E9",
-  "permissions": ["net"],
-  "author": "WebDeck"
+  "permissions": [
+    "net",
+    "files"
+  ],
+  "author": "WebDeck",
+  "upstream": {
+    "repo": "4gray/iptvnator",
+    "license": "MIT",
+    "baseline": "v0.25.0",
+    "uses": "features"
+  }
 }

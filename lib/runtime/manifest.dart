@@ -18,8 +18,9 @@ class RuntimePermission {
   static const localnet = 'localnet';
   static const shell = 'shell';
   static const link = 'link';
+  static const location = 'location';
 
-  static const all = [net, files, notify, jobs, tools, localnet, shell, link];
+  static const all = [net, files, notify, jobs, tools, localnet, shell, link, location];
 
   static String describe(String permission) {
     switch (permission) {
@@ -38,7 +39,9 @@ class RuntimePermission {
       case shell:
         return 'Run any command on this computer (full access to your files)';
       case link:
-        return 'Connect with your paired devices and other Toolkit users (calls, messages, files, clipboard)';
+        return 'Connect with your paired devices and other AIO Tool Kit users (calls, messages, files, clipboard)';
+      case location:
+        return 'Use your device location (GPS) while the app is open';
       default:
         return permission;
     }
@@ -132,6 +135,40 @@ class AppResource {
       };
 }
 
+/// The open-source project an app follows (`"upstream"` in webdeck.json). Toolkit checks
+/// the repo for newer releases so the Store can show when an app has fallen behind.
+class UpstreamInfo {
+  /// GitHub `owner/name`.
+  final String repo;
+  final String license;
+
+  /// The release (tag) the app was last brought in line with.
+  final String baseline;
+
+  /// `features`: re-implemented from the project's feature set (copyleft licences, no code
+  /// reused), so new releases need a manual port. `code`: the app ships the project's own code.
+  final String uses;
+
+  const UpstreamInfo({required this.repo, this.license = '', this.baseline = '', this.uses = 'features'});
+
+  static UpstreamInfo? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final repo = (json['repo'] as String? ?? '').trim();
+    if (!RegExp(r'^[\w.-]+/[\w.-]+$').hasMatch(repo)) return null;
+    return UpstreamInfo(
+      repo: repo,
+      license: json['license'] as String? ?? '',
+      baseline: json['baseline'] as String? ?? '',
+      uses: json['uses'] == 'code' ? 'code' : 'features',
+    );
+  }
+
+  String get url => 'https://github.com/$repo';
+  String get name => repo.split('/').last;
+
+  Map<String, dynamic> toJson() => {'repo': repo, if (license.isNotEmpty) 'license': license, if (baseline.isNotEmpty) 'baseline': baseline, 'uses': uses};
+}
+
 /// Parsed `webdeck.json`. Its presence marks a bundle as a Toolkit runtime app:
 /// a static web app that uses the host for storage, network, files and jobs
 /// instead of shipping its own backend.
@@ -153,6 +190,7 @@ class WebDeckManifest {
   final List<String> requires;
   final String? author;
   final List<AppResource> resources;
+  final UpstreamInfo? upstream;
 
   const WebDeckManifest({
     required this.id,
@@ -169,6 +207,7 @@ class WebDeckManifest {
     this.requires = const [],
     this.author,
     this.resources = const [],
+    this.upstream,
   });
 
   static const fileName = 'webdeck.json';
@@ -222,6 +261,7 @@ class WebDeckManifest {
       resources: ((json['resources'] as List?) ?? const [])
           .map((r) => AppResource.fromJson(r as Map<String, dynamic>))
           .toList(),
+      upstream: UpstreamInfo.fromJson(json['upstream']),
     );
   }
 
@@ -240,6 +280,7 @@ class WebDeckManifest {
         if (requires.isNotEmpty) 'requires': requires,
         if (author != null) 'author': author,
         if (resources.isNotEmpty) 'resources': resources.map((r) => r.toJson()).toList(),
+        if (upstream != null) 'upstream': upstream!.toJson(),
       };
 
   /// Loads `webdeck.json` from an app directory, or returns null when absent/invalid.

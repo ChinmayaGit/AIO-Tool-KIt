@@ -1,6 +1,6 @@
 {
-    "name": "webdeck",
-    "short_name": "webdeck",
+    "name": "AIO Tool Kit",
+    "short_name": "AIO Tool Kit",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

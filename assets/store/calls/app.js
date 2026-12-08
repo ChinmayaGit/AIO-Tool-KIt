@@ -381,6 +381,7 @@
   let pendingRemoteCandidates = [];
   let callIsVideo = false;
   let callRole = null; // 'caller' | 'callee'
+  let peerMeet = false; // the other side has the in-call features (chat, screen share…)
 
   let currentIce = null;
   let relayAvailable = false;
@@ -542,13 +543,19 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       throw new Error('Microphone access is not available in this WebView');
     }
+    const want = window.CallMeet.constraints(isVideo);
     try {
-      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo });
+      localStream = await navigator.mediaDevices.getUserMedia(want);
     } catch (e) {
-      if (!isVideo) throw e;
-      // Fall back to audio only if the camera is unavailable.
-      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      wd.ui.toast('Camera unavailable, continuing with audio only', 'err');
+      if (e.name === 'OverconstrainedError') {
+        // A chosen microphone or camera is gone: use the default ones.
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo });
+      } else {
+        if (!isVideo) throw e;
+        // Fall back to audio only if the camera is unavailable.
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: want.audio, video: false });
+        wd.ui.toast('Camera unavailable, continuing with audio only', 'err');
+      }
     }
     const hasVideo = localStream.getVideoTracks().length > 0;
     $('localVideo').srcObject = localStream;
@@ -605,6 +612,8 @@
       }
     };
     if (localStream) localStream.getTracks().forEach((t) => pc.addTrack(t, localStream));
+    // Data channel, reserved video sender and remote media handling (replaces ontrack above).
+    window.CallMeet.attach(pc);
     return pc;
   }
 
@@ -649,6 +658,7 @@
           callId: signal.callId,
           isVideo: signal.isVideo === true,
           peerId: fromPeerId,
+          meet: signal.meet === 1,
         });
         clearTimeout(ringTimeout);
         ringTimeout = setTimeout(() => {
@@ -672,6 +682,7 @@
         if (!sameCall || !inCall || callRole !== 'caller') return;
         clearTimeout(ringTimeout);
         stopRingback();
+        peerMeet = signal.meet === 1;
         $('callWithText').textContent = signal.calleeName || $('callWithText').textContent;
         $('callDuration').textContent = 'Connecting audio…';
         try {
@@ -690,6 +701,7 @@
         try {
           const conn = createPeerConnection(fromPeerId);
           await conn.setRemoteDescription({ type: 'offer', sdp: signal.sdp });
+          if (peerMeet) window.CallMeet.prepareAnswer(conn);
           await flushCandidates();
           const answer = await conn.createAnswer();
           await conn.setLocalDescription(answer);
@@ -808,6 +820,7 @@
         callerName: myProfile.name,
         callerNumber: myProfile.number,
         isVideo,
+        meet: 1,
       });
     } catch (err) {
       endCallLocal(`Could not reach ${peer.name}: ${err.message || err}`);
@@ -862,9 +875,11 @@
       callTimer = null;
     }
     stopVisualizer();
+    window.CallMeet.reset();
 
     inCall = false;
     callRole = null;
+    peerMeet = false;
     activeCallPeerId = null;
     activeCallId = null;
     $('callStageView').hidden = true;
@@ -936,6 +951,7 @@
     callIsVideo = isVideo;
     activeCallPeerId = data.peerId;
     activeCallId = data.callId;
+    peerMeet = !!data.meet;
     showCallStage();
 
     $('callOverlayText').hidden = false;
@@ -953,6 +969,7 @@
         calleeName: myProfile.name,
         calleeNumber: myProfile.number,
         isVideo,
+        meet: 1,
       });
     } catch (e) {
       endCallLocal(`Could not reach caller: ${e.message || e}`);
@@ -980,26 +997,20 @@
   }
 
   // --- Visualizer & In-Call Controls ---
-  function toggleMic() {
-    micMuted = !micMuted;
+  function setMuted(muted, quiet) {
+    micMuted = muted;
     if (localStream) {
       localStream.getAudioTracks().forEach(t => t.enabled = !micMuted);
     }
     $('btnToggleMic').classList.toggle('active', micMuted);
     $('btnToggleMic').textContent = micMuted ? '🔇' : '🎤';
-    wd.ui.toast(micMuted ? 'Microphone muted' : 'Microphone unmuted', 'ok');
+    window.CallMeet.onMicChanged(micMuted);
+    if (!quiet) wd.ui.toast(micMuted ? 'Microphone muted' : 'Microphone unmuted', 'ok');
   }
+  function toggleMic() { setMuted(!micMuted); }
 
-  function toggleCam() {
-    camOff = !camOff;
-    if (localStream) {
-      localStream.getVideoTracks().forEach(t => t.enabled = !camOff);
-    }
-    $('localPip').hidden = camOff;
-    $('localPip').style.display = camOff ? 'none' : 'block';
-    $('btnToggleCam').classList.toggle('active', camOff);
-    wd.ui.toast(camOff ? 'Camera turned off' : 'Camera turned on', 'ok');
-  }
+  // The camera can also be turned on during a voice call.
+  function toggleCam() { return window.CallMeet.toggleCam(); }
 
   function toggleSpeaker() {
     speakerOn = !speakerOn;
@@ -1391,7 +1402,10 @@
       });
     };
 
+    window.addEventListener('keyup', (e) => { if (inCall) window.CallMeet.key(e, false); });
     window.addEventListener('keydown', (e) => {
+      if (inCall && window.CallMeet.key(e, true)) return;
+      if (inCall) return;
       if (!$('onboardingModal').hidden) return;
       if ($('searchDirectoryInput') === document.activeElement) return;
 
@@ -1414,6 +1428,11 @@
     $('callStageView').style.display = 'none';
 
     bindEvents();
+    await window.CallMeet.init({
+      getPc: () => pc, getLocal: () => localStream, isCaller: () => callRole === 'caller', peerMeet: () => peerMeet,
+      peerName: () => ($('callWithText').textContent || 'The other side').replace(/^Calling |…$/g, ''),
+      toast: (m, k) => wd.ui.toast(m, k), isMuted: () => micMuted, setMuted, toggleMic,
+    });
     await loadProfile();
 
     // Setup LinkKit in the header bar

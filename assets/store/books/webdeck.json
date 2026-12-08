@@ -1,11 +1,22 @@
 {
   "id": "books",
   "name": "Books",
-  "version": "1.0.0",
-  "description": "Search free, legal libraries all at once (Project Gutenberg, Standard Ebooks, Open Library and the Internet Archive), download books, and read EPUB, PDF and text in a built-in reader that remembers your page. Add your own e-books too.",
+  "version": "2.0.0",
+  "description": "Your reading workspace: EPUB, PDF, CBZ comics, FB2 and text with themes, fonts, paged or scroll layout, contents and search. Highlight in six colours with notes and bookmarks, look words up and build a vocabulary, read aloud or speed-read. Export highlights to Markdown for Obsidian or Logseq, follow RSS feeds, browse OPDS catalogs and free libraries, and track reading time, streaks and goals.",
   "category": "Books",
   "icon": "book",
   "color": "#B45309",
-  "permissions": ["net", "files"],
-  "author": "WebDeck"
+  "permissions": [
+    "net",
+    "files",
+    "notify",
+    "localnet"
+  ],
+  "author": "WebDeck",
+  "upstream": {
+    "repo": "Fundaments-Work/Theorem",
+    "license": "MIT",
+    "baseline": "v1.6.0",
+    "uses": "features"
+  }
 }

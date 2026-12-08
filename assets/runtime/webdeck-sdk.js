@@ -107,11 +107,11 @@
       fetch: (url, opts) => call('net.fetch', Object.assign({ url }, opts || {})).then(wrapResponse),
       /**
        * Streams a file to ~/Downloads/WebDeck/<App>/ (needs "net" + "files"). No size limit.
-       * opts: {name, subdir, onProgress({received,total}), onStart(d)}. Resolves with {path, name, status}.
+       * opts: {name, subdir, headers, onProgress({received,total}), onStart(d)}. Resolves with {path, name, status}.
        */
       download: async (url, opts) => {
         opts = opts || {};
-        let d = await call('net.download', { url, name: opts.name, subdir: opts.subdir });
+        let d = await call('net.download', { url, name: opts.name, subdir: opts.subdir, headers: opts.headers });
         if (opts.onStart) opts.onStart(d);
         while (d.status === 'running') {
           await sleep(400);
@@ -121,7 +121,7 @@
         if (d.status !== 'done') throw Object.assign(new Error(d.error || 'Download ' + d.status), { code: d.status });
         return d;
       },
-      cancelDownload: (id) => call('downloads.cancel', { id }),
+      cancelDownload: (id, opts) => call('downloads.cancel', Object.assign({ id }, opts || {})),
     },
 
     /** Terminal access (needs "shell"). Runs through the user's login shell; no TTY. */
@@ -221,6 +221,8 @@
         }
         return call('files.save', opts);
       },
+      /** Deletes a file (or, with recursive, a folder) inside this app's own downloads folder. */
+      remove: (path, opts) => call('files.remove', Object.assign({ path }, opts || {})),
       reveal: (path) => call('files.reveal', { path }),
       open: (path) => call('files.open', { path }),
       openFolder: () => call('files.openFolder'),
@@ -327,6 +329,22 @@
         share: (text) => call('link.clipboard', { action: 'share', text }),
         copy: (text) => call('link.clipboard', { action: 'copy', text }),
       },
+    },
+
+    /** shareAnything: send to / receive from LocalSend-compatible devices. Requires "link". */
+    share: {
+      status: () => call('share.status'),
+      enable: (enabled) => call('share.enable', { enabled: enabled !== false }),
+      configure: (opts) => call('share.configure', opts || {}),
+      devices: () => call('share.devices'),
+      refresh: () => call('share.refresh'),
+      scan: () => call('share.scan'),
+      addDevice: (address, port) => call('share.addDevice', { address, port }),
+      send: (device, opts) => call('share.send', Object.assign({ device }, opts || {})),
+      transfers: () => call('share.transfers'),
+      respond: (id, accept) => call('share.respond', { id, accept: accept !== false }),
+      cancel: (id) => call('share.cancel', { id }),
+      clear: () => call('share.clear'),
     },
 
     /** Background jobs declared in webdeck.json. Requires "jobs". */

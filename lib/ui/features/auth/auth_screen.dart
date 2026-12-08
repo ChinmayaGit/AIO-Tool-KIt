@@ -121,7 +121,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } on AuthException catch (e) {
       setState(() => _error = _friendly(e.message));
     } catch (e) {
-      setState(() => _error = 'Could not reach Toolkit Cloud. Check your connection or continue anonymously.');
+      setState(() => _error = 'Could not reach AIO Tool Kit Cloud. Check your connection or continue anonymously.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -133,7 +133,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (m.contains('not confirmed')) return 'Confirm your email first (check your inbox), then sign in.';
     if (m.contains('already') && m.contains('registered')) return 'That email already has an account. Sign in instead.';
     if (m.contains('email rate limit') || m.contains('error sending') || m.contains('sending confirmation')) {
-      return "Toolkit couldn't send the confirmation email (its email limit is reached). "
+      return "AIO Tool Kit couldn't send the confirmation email (its email limit is reached). "
           'Try again later, or continue anonymously for now.';
     }
     if (m.contains('rate limit') || m.contains('too many')) return 'Too many attempts. Wait a minute and try again.';
@@ -194,7 +194,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      _create ? 'Create your Toolkit account' : 'Sign in to Toolkit',
+                      _create ? 'Create your AIO Tool Kit account' : 'Sign in to AIO Tool Kit',
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                     ),

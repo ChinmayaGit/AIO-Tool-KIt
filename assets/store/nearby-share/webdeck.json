@@ -1,11 +1,20 @@
 {
   "id": "nearby-share",
-  "name": "Nearby Share",
-  "version": "1.0.0",
-  "description": "Send photos, videos, documents and any other files between your phone and computers over Wi-Fi: no cables, no cloud, no size limits. Uses WebDeck Device Link with paired devices only.",
+  "name": "shareAnything",
+  "version": "2.0.0",
+  "description": "Send files, folders, photos and text to nearby devices over Wi-Fi: no cables, no cloud, no size limits. Works with the LocalSend app on Android, iPhone, Windows, macOS and Linux, and with your paired Device Link devices.",
   "category": "Network",
   "icon": "share",
   "color": "#2563EB",
-  "permissions": ["link", "files"],
-  "author": "WebDeck"
+  "permissions": [
+    "link",
+    "files"
+  ],
+  "author": "WebDeck",
+  "upstream": {
+    "repo": "localsend/localsend",
+    "license": "Apache-2.0",
+    "baseline": "v1.19.0",
+    "uses": "features"
+  }
 }

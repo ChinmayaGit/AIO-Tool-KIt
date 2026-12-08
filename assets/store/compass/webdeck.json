@@ -1,12 +1,12 @@
 {
   "id": "compass",
   "name": "Compass & Digital Level",
-  "version": "1.1.0",
-  "description": "High-precision digital compass with cardinal directions, degree heading, surface bubble level, true/magnetic north, and GPS coordinates.",
+  "version": "2.0.0",
+  "description": "Compass with true and magnetic north (World Magnetic Model), live GPS in several coordinate formats, magnetic field indicator, navigation to saved places, track recording with stats and elevation chart, OpenStreetMap view, GPX import/export, and a bubble level.",
   "category": "Tools",
   "icon": "compass",
   "color": "#059669",
-  "permissions": [],
+  "permissions": ["location", "files"],
   "essential": true,
   "author": "WebDeck"
 }

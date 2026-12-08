@@ -1,25 +1,33 @@
 {
   "id": "media-downloader",
-  "name": "Media Downloader",
-  "version": "1.3.0",
-  "description": "Paste a link from YouTube or 1,000+ other sites and choose exactly what to download: every available video quality (4K, 1080p, 720p…) with size estimates, or the audio stream to save as MP3/M4A/Opus/FLAC. Playlists, cover art and subtitles supported. WebDeck installs yt-dlp and FFmpeg for you on first use (on Android too; files go to Download/WebDeck).",
+  "name": "Video Downloader",
+  "version": "2.0.0",
+  "description": "Download videos from YouTube and 1,000+ sites: pick the exact quality, choose which playlist videos to get, embed or save subtitles in any language, cut a clip, skip sponsors, and run your own yt-dlp command templates. Downloads queue up and run side by side. On phones without yt-dlp (iPhone, iPad), send the link to a paired computer or Android phone and get the file back. For music, use Audio Downloader.",
   "category": "Downloaders",
   "icon": "download",
   "color": "#EF4444",
   "permissions": [
     "tools",
     "files",
-    "notify"
+    "notify",
+    "link"
   ],
   "platforms": [
     "macos",
     "windows",
     "linux",
-    "android"
+    "android",
+    "ios"
   ],
   "requires": [
     "yt-dlp",
     "ffmpeg"
   ],
-  "author": "WebDeck"
+  "author": "WebDeck",
+  "upstream": {
+    "repo": "JunkFood02/Seal",
+    "license": "GPL-3.0",
+    "baseline": "v1.13.1",
+    "uses": "features"
+  }
 }

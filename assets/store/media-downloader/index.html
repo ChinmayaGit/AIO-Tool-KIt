@@ -3,14 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Media Downloader</title>
+  <title>Video Downloader</title>
   <link rel="stylesheet" href="/__webdeck/ui.css">
   <style>
-    .form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+    .form { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; }
+    @media (max-width: 560px) { .form { grid-template-columns: 1fr auto; } .form .wd-btn-primary { grid-column: 1 / -1; } }
     .options { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; align-items: end; }
     .options > div { min-width: 150px; }
+    .adv { margin-top: 12px; border-top: 1px solid var(--wd-glass-border); padding-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 14px; }
     .dl .title { font-weight: 600; }
-    .dl .progress-line { display: flex; gap: 10px; font-size: 12px; color: var(--wd-muted); margin-top: 6px; }
+    .dl .progress-line { display: flex; gap: 10px; font-size: 12px; color: var(--wd-muted); margin-top: 6px; flex-wrap: wrap; }
     .kind { font-size: 20px; width: 34px; text-align: center; }
     .setup-tool { display: flex; align-items: center; gap: 10px; }
     .setup-tool + .setup-tool { margin-top: 10px; }
@@ -20,42 +22,57 @@
     .choice { border: 1px solid var(--wd-border); background: var(--wd-surface-2); border-radius: 10px; padding: 10px 12px; cursor: pointer; text-align: left; color: var(--wd-text); font: inherit; }
     .choice b { display: block; font-size: 15px; }
     .choice span { font-size: 12px; color: var(--wd-muted); }
-    .choice[aria-pressed="true"] { border-color: var(--wd-accent); background: rgba(56,139,253,.14); }
+    .choice[aria-pressed="true"] { border-color: var(--wd-accent); background: rgba(255,107,44,.14); }
+    .entries { max-height: 360px; overflow: auto; border: 1px solid var(--wd-glass-border); border-radius: 12px; }
+    .entry { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--wd-glass-border); cursor: pointer; }
+    .entry:last-child { border-bottom: 0; }
+    .entry .n { width: 32px; text-align: right; color: var(--wd-muted); font: 12px var(--wd-mono); }
+    .entry .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .subs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .subs label { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--wd-surface-2); cursor: pointer; }
+    .tpl { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--wd-glass-border); }
+    .tpl code { font: 12px var(--wd-mono); color: var(--wd-muted); word-break: break-all; }
+    dialog { background: var(--wd-surface); color: var(--wd-text); border: 1px solid var(--wd-border); border-radius: 20px; padding: 18px; width: min(560px, 94vw); }
+    dialog::backdrop { background: rgba(0,0,0,.55); }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .field label { font-size: 12px; color: var(--wd-muted); font-weight: 600; }
     @media (max-width: 560px) { .media-head img { width: 110px; } }
   </style>
 </head>
 <body>
   <div class="wd-app">
     <div class="wd-header">
-      <div class="wd-icon">⬇️</div>
+      <div class="wd-icon">🎬</div>
       <div>
-        <h1>Media Downloader</h1>
-        <div class="wd-sub">Video &amp; music from YouTube and 1,000+ sites</div>
+        <h1>Video Downloader</h1>
+        <div class="wd-sub">YouTube and 1,000+ sites · playlists · subtitles · clips</div>
       </div>
       <div class="wd-spacer"></div>
       <button class="wd-btn" id="openFolder">Open downloads</button>
+      <button class="wd-btn wd-btn-ghost" id="btnSettings" title="Settings and command templates">⚙︎</button>
     </div>
 
     <div class="wd-card" id="setup" hidden>
       <h2 style="margin-bottom:6px">One-time setup</h2>
-      <p class="wd-muted" style="margin-bottom:14px">This app uses two free open-source tools. WebDeck downloads them from their official releases and keeps them up to date in Settings → Tools.</p>
+      <p class="wd-muted" style="margin-bottom:14px">This app uses two free open-source tools. AIO Tool Kit downloads them from their official releases and keeps them up to date in Settings → Tools.</p>
       <div id="setupTools"></div>
     </div>
 
+    <div class="wd-card" id="remote" hidden>
+      <h2 style="margin-bottom:6px">Download on another device</h2>
+      <p class="wd-muted" style="margin-bottom:10px">Downloading needs yt-dlp, which can't run on this device. Send the link to a paired computer or Android phone running Video Downloader; the finished file comes back here.</p>
+      <div id="remotePeers"></div>
+    </div>
+
     <div class="wd-card" id="main">
-      <div class="wd-row" style="margin-bottom:12px">
-        <div class="wd-tabs" role="tablist">
-          <button class="wd-tab" role="tab" data-mode="video" aria-selected="true">🎬 Video</button>
-          <button class="wd-tab" role="tab" data-mode="audio" aria-selected="false">🎵 Music</button>
-        </div>
-      </div>
       <form class="form" id="form">
-        <input class="wd-input" id="url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste a link, e.g. https://www.youtube.com/watch?v=…" autocomplete="off" required>
+        <input class="wd-input" id="url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste a video or playlist link…" autocomplete="off" required>
+        <button class="wd-btn" id="paste" type="button" title="Paste from clipboard">Paste</button>
         <button class="wd-btn wd-btn-primary" id="go" type="submit">Get formats</button>
       </form>
       <div class="options">
-        <div data-for="video" data-preset="1">
-          <label class="wd-label" for="vq">Quality</label>
+        <div>
+          <label class="wd-label" for="vq">Quality (playlists &amp; quick download)</label>
           <select class="wd-select" id="vq">
             <option value="best">Best available</option>
             <option value="2160">4K (2160p)</option>
@@ -63,9 +80,10 @@
             <option value="1080" selected>1080p</option>
             <option value="720">720p</option>
             <option value="480">480p</option>
+            <option value="360">360p (small)</option>
           </select>
         </div>
-        <div data-for="video" data-preset="1">
+        <div>
           <label class="wd-label" for="vc">Format</label>
           <select class="wd-select" id="vc">
             <option value="mp4" selected>MP4 (most compatible)</option>
@@ -73,41 +91,57 @@
             <option value="webm">WebM</option>
           </select>
         </div>
-        <div data-for="audio" data-preset="1" hidden>
-          <label class="wd-label" for="af">Format</label>
-          <select class="wd-select" id="af">
-            <option value="mp3" selected>MP3</option>
-            <option value="m4a">M4A (AAC)</option>
-            <option value="opus">Opus</option>
-            <option value="flac">FLAC (lossless container)</option>
-            <option value="wav">WAV</option>
-          </select>
+        <div>
+          <label class="wd-label" for="tplSel">Command template</label>
+          <select class="wd-select" id="tplSel"><option value="">None (use the options)</option></select>
         </div>
-        <div data-for="audio" data-preset="1" hidden>
-          <label class="wd-label" for="aq">Bitrate</label>
-          <select class="wd-select" id="aq">
-            <option value="0" selected>Best (VBR)</option>
-            <option value="320K">320 kbps</option>
-            <option value="192K">192 kbps</option>
-            <option value="128K">128 kbps</option>
-          </select>
-        </div>
-        <label class="wd-row wd-small"><input type="checkbox" id="playlist"> Whole playlist</label>
-        <label class="wd-row wd-small"><input type="checkbox" id="meta" checked> Cover art &amp; tags</label>
-        <label class="wd-row wd-small" data-for="video"><input type="checkbox" id="subs"> Subtitles</label>
+        <label class="wd-row wd-small"><input type="checkbox" id="meta" checked> Thumbnail, chapters &amp; tags</label>
+        <label class="wd-row wd-small"><input type="checkbox" id="subs"> Subtitles</label>
+        <label class="wd-row wd-small"><input type="checkbox" id="sponsor"> Skip sponsors (SponsorBlock)</label>
+        <button class="wd-btn wd-btn-sm wd-btn-ghost" type="button" id="advToggle">More options ▾</button>
+      </div>
+      <div class="adv" id="adv" hidden>
+        <div class="field"><label for="clipFrom">Clip from (mm:ss)</label><input class="wd-input" id="clipFrom" placeholder="e.g. 1:30"></div>
+        <div class="field"><label for="clipTo">Clip to (mm:ss)</label><input class="wd-input" id="clipTo" placeholder="e.g. 2:45"></div>
+        <div class="field"><label for="subLangs">Subtitle languages</label><input class="wd-input" id="subLangs" placeholder="en.*,en"></div>
+        <div class="field"><label for="subMode">Subtitles</label><select class="wd-select" id="subMode"><option value="embed">Embed in the video</option><option value="file">Save as separate files</option><option value="both">Both</option></select></div>
+        <label class="wd-row wd-small"><input type="checkbox" id="autoSubs"> Include auto-generated subtitles</label>
+        <label class="wd-row wd-small"><input type="checkbox" id="saveThumb"> Save thumbnail image</label>
       </div>
     </div>
 
     <div class="wd-card" id="picker" hidden style="margin-top:14px"></div>
 
-    <div class="wd-row" style="margin:22px 0 10px">
+    <div class="wd-row" style="margin:22px 0 10px;gap:8px;flex-wrap:wrap">
       <h2>Downloads</h2>
+      <span class="wd-badge" id="queueBadge" hidden></span>
       <div class="wd-spacer"></div>
+      <input class="wd-input" id="search" placeholder="Search history" style="max-width:220px">
       <button class="wd-btn wd-btn-sm wd-btn-ghost" id="clearDone">Clear finished</button>
     </div>
     <div class="wd-list" id="list"></div>
     <p class="wd-small wd-muted" style="margin-top:24px">Only download content you have the right to download. Respect each site's terms of service.</p>
   </div>
+
+  <dialog id="dlgSettings">
+    <h2 style="margin-bottom:12px">Settings</h2>
+    <div class="field"><label for="sConc">Downloads at the same time</label><select class="wd-select" id="sConc"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+    <div class="field"><label for="sName">File names</label><select class="wd-select" id="sName">
+      <option value="title">Title.mp4</option><option value="title-id">Title [id].mp4</option><option value="uploader">Channel - Title.mp4</option><option value="date">2026-01-31 Title.mp4</option></select></div>
+    <div class="field"><label for="sRate">Speed limit</label><select class="wd-select" id="sRate"><option value="">No limit</option><option value="500K">500 KB/s</option><option value="1M">1 MB/s</option><option value="2M">2 MB/s</option><option value="5M">5 MB/s</option></select></div>
+    <div class="field" id="sCookiesF"><label for="sCookies">Use cookies from browser (for videos that need a login)</label><select class="wd-select" id="sCookies"><option value="">Don't use cookies</option><option value="chrome">Chrome</option><option value="firefox">Firefox</option><option value="safari">Safari</option><option value="edge">Edge</option><option value="brave">Brave</option></select></div>
+    <label class="wd-row wd-small" style="margin-bottom:10px"><input type="checkbox" id="sRemote"> Accept download requests from paired devices and send the files back</label>
+    <h3 style="margin:14px 0 6px">Command templates</h3>
+    <p class="wd-small wd-muted" style="margin-bottom:8px">Your own yt-dlp options. The link is added at the end. Pick a template above the options to use it.</p>
+    <div id="tplList"></div>
+    <div class="wd-row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+      <input class="wd-input" id="tplName" placeholder="Name" style="max-width:160px">
+      <input class="wd-input wd-grow" id="tplArgs" placeholder='-f "bv*[height<=720]+ba" --embed-subs'>
+      <button class="wd-btn wd-btn-sm" id="tplAdd">Add</button>
+    </div>
+    <div class="wd-row" style="justify-content:flex-end;margin-top:16px"><button class="wd-btn wd-btn-primary" id="sDone">Done</button></div>
+  </dialog>
+
   <script src="app.js"></script>
 </body>
 </html>

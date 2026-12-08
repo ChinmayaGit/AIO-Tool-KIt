@@ -1,8 +1,8 @@
 {
   "id": "camscanner",
   "name": "Document Scanner",
-  "version": "1.0.1",
-  "description": "Document scanner with custom filters (Magic Color, B&W, Grayscale), page rearranging, rotation, and high-quality multi-page PDF generation.",
+  "version": "2.0.0",
+  "description": "Scan documents with the camera or from photos: automatic edge detection with draggable corners, perspective straightening, filters (Enhanced, Magic Color, Black & white, Grayscale), multi-page scans with drag-to-reorder, offline text recognition, searchable PDF, text and image export, and a private library of saved scans you can search.",
   "category": "Documents",
   "icon": "scanner",
   "color": "#0284C7",
@@ -10,5 +10,11 @@
     "files"
   ],
   "essential": true,
-  "author": "WebDeck"
+  "author": "WebDeck",
+  "upstream": {
+    "repo": "shubhambansal500/librescan",
+    "license": "MIT",
+    "baseline": "v0.1.0",
+    "uses": "features"
+  }
 }

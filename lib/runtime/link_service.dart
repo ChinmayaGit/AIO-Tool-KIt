@@ -509,7 +509,7 @@ class LinkService extends ChangeNotifier {
     } else if (channel == 'chat') {
       unawaited(_notifications.post(appId: 'messages', appName: 'Messages', title: peer.name, body: '${payload['text'] ?? ''}'));
     } else if (channel == 'files') {
-      unawaited(_notifications.post(appId: 'nearby-share', appName: 'Nearby Share', title: 'Received ${payload['name']}', body: 'From ${peer.name}. Saved to Downloads/Toolkit/Received.'));
+      unawaited(_notifications.post(appId: 'nearby-share', appName: 'shareAnything', title: 'Received ${payload['name']}', body: 'From ${peer.name}. Saved to Downloads/Toolkit/Received.'));
     }
   }
 

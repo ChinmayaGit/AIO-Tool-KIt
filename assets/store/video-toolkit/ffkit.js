@@ -291,8 +291,8 @@ window.FFKit = (() => {
         const files = (task.outputFiles || []).sort();
         if (!files.length) throw new Error('FFmpeg finished but produced no file');
         state.results = files.length > 3 && job.subdir
-          ? [{ name: `${files.length} files in “${job.subdir}”`, path: files[0], detail: 'Saved to Downloads/WebDeck' }]
-          : files.map((p) => ({ name: p.split(/[\\/]/).pop(), path: p, detail: 'Saved to Downloads/WebDeck' }));
+          ? [{ name: `${files.length} files in “${job.subdir}”`, path: files[0], detail: 'Saved to Downloads/Toolkit' }]
+          : files.map((p) => ({ name: p.split(/[\\/]/).pop(), path: p, detail: 'Saved to Downloads/Toolkit' }));
         wd.notify(`${t.name} finished`, state.results.map((r) => r.name).join(', ')).catch(() => {});
       } catch (err) {
         state.results = [{ error: err.message }];

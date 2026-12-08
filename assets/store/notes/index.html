@@ -3,66 +3,226 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Markdown Notes & Checklists</title>
+  <title>Notes & Checklists</title>
   <link rel="stylesheet" href="/__webdeck/ui.css">
   <style>
-    .layout { display: flex; gap: 16px; height: calc(100vh - 120px); min-height: 500px; }
-    .sidebar { width: 300px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid var(--wd-border); padding-right: 14px; overflow-y: auto; flex: none; }
-    .editor-pane { flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
-    .note-item { background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 10px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: border-color .15s ease; border-left-width: 4px; }
-    .note-item:hover { border-color: var(--wd-primary); }
-    .note-item.active { background: var(--wd-surface-2); border-color: var(--wd-primary); }
-    .note-title { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .note-snippet { font-size: 12px; color: var(--wd-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .note-input-title { font-size: 22px; font-weight: 800; border: none; background: transparent; color: inherit; outline: none; padding: 4px 0; border-bottom: 1px solid var(--wd-border); width: 100%; }
-    .note-textarea { flex: 1; width: 100%; border: none; background: transparent; color: inherit; outline: none; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; font-size: 15px; line-height: 1.6; resize: none; }
+    [hidden] { display: none !important; }
+    .nt { display: grid; grid-template-columns: 290px minmax(0, 1fr) 240px; gap: 16px; height: calc(100vh - 130px); min-height: 520px; }
+    .nt.nopanel { grid-template-columns: 290px minmax(0, 1fr); }
+    .nt.nopanel .panel { display: none; }
+    .nt > * { min-width: 0; min-height: 0; }
+    .side, .panel { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+    .nav button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 7px 10px; border: 0; border-radius: 10px; background: none; color: var(--wd-text); cursor: pointer; font: inherit; font-size: 13.5px; text-align: left; }
+    .nav button:hover { background: rgba(255,255,255,.05); }
+    .nav button.on { background: rgba(var(--wd-accent-rgb), .16); }
+    .nav button .n { margin-left: auto; color: var(--wd-muted); font-size: 11.5px; }
+    .nav .sec { display: flex; align-items: center; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--wd-muted); padding: 10px 10px 4px; }
+    .nav .sec button { width: auto; padding: 0 4px; margin-left: auto; color: var(--wd-muted); }
+    .nav .more { margin-left: 2px; padding: 0 4px; visibility: hidden; color: var(--wd-muted); }
+    .nav button:hover .more { visibility: visible; }
+    .listhead { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+    .docs { display: flex; flex-direction: column; gap: 4px; }
+    .di { display: flex; gap: 8px; padding: 9px 10px; border-radius: 12px; cursor: pointer; border-left: 3px solid transparent; }
+    .di:hover { background: rgba(255,255,255,.05); }
+    .di.on { background: rgba(var(--wd-accent-rgb), .14); }
+    .di .ic { font-size: 17px; width: 22px; text-align: center; flex: none; }
+    .di .t { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .di .s { font-size: 12px; color: var(--wd-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .di .m { font-size: 11px; color: var(--wd-muted); margin-top: 3px; }
+    .di mark { background: rgba(var(--wd-accent-rgb), .35); color: inherit; border-radius: 3px; }
+    .task-row { display: flex; gap: 8px; align-items: flex-start; padding: 7px 8px; border-radius: 10px; font-size: 13.5px; }
+    .task-row:hover { background: rgba(255,255,255,.05); }
+    .task-row .from { font-size: 11px; color: var(--wd-muted); cursor: pointer; }
+    .task-row.done span { text-decoration: line-through; opacity: .6; }
+
+    .doc { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+    .doctop { display: flex; align-items: center; gap: 8px; }
+    .doctop .iconbtn { font-size: 26px; background: none; border: 0; cursor: pointer; padding: 2px 4px; border-radius: 10px; }
+    .doctop .iconbtn:hover { background: rgba(255,255,255,.06); }
+    .title { flex: 1; min-width: 0; font-size: 24px; font-weight: 800; border: 0; background: transparent; color: inherit; outline: none; padding: 4px 0; }
+    .star { background: none; border: 0; cursor: pointer; font-size: 19px; color: var(--wd-muted); padding: 4px; }
+    .star.on { color: #f59e0b; }
+    .props { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .chip { display: inline-flex; gap: 4px; align-items: center; padding: 2px 8px; border-radius: 999px; background: rgba(var(--wd-accent-rgb), .16); font-size: 12px; }
+    .chip button { background: none; border: 0; color: inherit; cursor: pointer; padding: 0; opacity: .7; }
+    .taginput { border: 0; background: transparent; color: inherit; outline: none; font: inherit; width: 90px; }
+    .swatches { display: flex; gap: 4px; }
+    .swatches button { width: 16px; height: 16px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+    .swatches button.on { border-color: var(--wd-text); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.04); }
+    .toolbar button { background: none; border: 0; color: var(--wd-text); cursor: pointer; min-width: 30px; height: 28px; border-radius: 8px; font: 600 13px inherit; padding: 0 6px; }
+    .toolbar button:hover { background: rgba(255,255,255,.08); }
+    .toolbar .sep { width: 1px; background: var(--wd-glass-border); margin: 4px 4px; }
+    .panes { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-height: 0; }
+    .panes.edit { grid-template-columns: 1fr; } .panes.edit .md { display: none; }
+    .panes.read { grid-template-columns: 1fr; } .panes.read .editor { display: none; }
+    .editor { width: 100%; height: 100%; border: 1px solid var(--wd-glass-border); border-radius: 14px; background: rgba(0,0,0,.12); color: inherit; outline: none; font: 14.5px/1.65 var(--wd-mono); padding: 14px; resize: none; tab-size: 2; }
+    .editor:focus { border-color: rgba(var(--wd-accent-rgb), .6); }
+    .banner { padding: 10px 12px; border-radius: 12px; background: rgba(239,68,68,.12); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .md { overflow: auto; padding: 4px 6px 40px; line-height: 1.65; font-size: 15px; }
+    .md h1, .md h2, .md h3 { margin: 1.1em 0 .4em; line-height: 1.25; } .md h1 { font-size: 1.6em; } .md h2 { font-size: 1.3em; } .md h3 { font-size: 1.1em; }
+    .md p { margin: .5em 0; }
+    .md ul, .md ol { padding-left: 1.4em; margin: .4em 0; }
+    .md ul.tasks { list-style: none; padding-left: .3em; }
+    .md ul.tasks ul.tasks { padding-left: 1.4em; }
+    .md li.task > input { margin-right: 6px; transform: scale(1.15); cursor: pointer; accent-color: var(--wd-accent); }
+    .md li.task.done > span { text-decoration: line-through; opacity: .55; }
+    .md code { font-family: var(--wd-mono); font-size: .9em; background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 5px; }
+    .md pre.code { background: rgba(0,0,0,.3); padding: 12px; border-radius: 10px; overflow: auto; }
+    .md pre.code code { background: none; padding: 0; }
+    .md blockquote { border-left: 3px solid var(--wd-glass-border); margin: .6em 0; padding: 2px 12px; color: var(--wd-muted); }
+    .md .callout { border-radius: 12px; padding: 10px 14px; margin: .6em 0; background: rgba(56,139,253,.12); }
+    .md .callout-tip { background: rgba(16,185,129,.12); } .md .callout-warning, .md .callout-caution { background: rgba(245,158,11,.14); } .md .callout-important { background: rgba(236,72,153,.12); }
+    .md .callout > b { display: block; margin-bottom: 2px; }
+    .md table { border-collapse: collapse; } .md th, .md td { border: 1px solid var(--wd-glass-border); padding: 5px 10px; text-align: left; }
+    .md .tablewrap { overflow: auto; margin: .6em 0; }
+    .md img { max-width: 100%; border-radius: 10px; }
+    .md hr { border: 0; border-top: 1px solid var(--wd-glass-border); margin: 1.2em 0; }
+    .md mark { background: rgba(250,204,21,.35); color: inherit; padding: 0 2px; border-radius: 3px; }
+    .md a { color: var(--wd-accent); }
+    .md a.doclink { text-decoration: none; border-bottom: 1px dashed currentColor; }
+    .md a.doclink::before { content: "📄 "; font-size: .85em; }
+    .md a.doclink.missing { opacity: .6; }
+    .md a.tagref { text-decoration: none; background: rgba(var(--wd-accent-rgb), .14); padding: 0 6px; border-radius: 999px; font-size: .88em; }
+
+    .panel h4 { margin: 8px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--wd-muted); }
+    .outline a, .backlinks a { display: block; padding: 4px 6px; border-radius: 8px; color: var(--wd-text); text-decoration: none; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+    .outline a:hover, .backlinks a:hover { background: rgba(255,255,255,.05); }
+    .backlinks small { display: block; color: var(--wd-muted); white-space: normal; font-size: 11.5px; }
+    .info div { display: flex; justify-content: space-between; font-size: 12.5px; padding: 2px 0; } .info span { color: var(--wd-muted); }
+    .progress { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; margin: 4px 0; } .progress > div { height: 100%; background: var(--wd-accent); }
+
+    .pop { position: fixed; z-index: 60; min-width: 220px; max-width: 320px; max-height: 300px; overflow: auto; background: var(--wd-bg, #161a22); border: 1px solid var(--wd-glass-border); border-radius: 12px; padding: 4px; box-shadow: 0 12px 36px rgba(0,0,0,.45); }
+    .pop button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: var(--wd-text); cursor: pointer; font: inherit; font-size: 13.5px; }
+    .pop button.on, .pop button:hover { background: rgba(var(--wd-accent-rgb), .16); }
+    .pop button small { margin-left: auto; color: var(--wd-muted); }
+    .pop button.danger { color: #f87171; }
+    .pop .emojis { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+    .pop .emojis button { justify-content: center; font-size: 19px; padding: 5px; }
+    .dlg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: flex-start; justify-content: center; z-index: 70; padding: 10vh 16px 16px; }
+    .dlg .wd-card { max-width: 560px; width: 100%; max-height: 80vh; overflow: auto; }
+    .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .results { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
+    .mirror { position: absolute; visibility: hidden; white-space: pre-wrap; word-wrap: break-word; overflow: hidden; top: 0; left: -9999px; }
+    .back { display: none; }
+    .empty { margin: auto; text-align: center; color: var(--wd-muted); }
+
+    @media (max-width: 1150px) { .nt, .nt.nopanel { grid-template-columns: 260px minmax(0, 1fr); } .panel { display: none; } .nt.showpanel .panel { display: flex; position: fixed; right: 12px; top: 80px; bottom: 12px; width: 260px; z-index: 40; background: var(--wd-bg, #161a22); border: 1px solid var(--wd-glass-border); border-radius: 14px; padding: 12px; } }
+    @media (max-width: 800px) {
+      .nt, .nt.nopanel { grid-template-columns: minmax(0, 1fr); height: auto; min-height: calc(100vh - 130px); }
+      .nt .doc { display: none; } .nt.opened .doc { display: flex; min-height: calc(100vh - 150px); } .nt.opened .side { display: none; }
+      .back { display: inline-flex; }
+      .panes:not(.read) { grid-template-columns: 1fr; } .panes.split .md { display: none; }
+      .title { font-size: 20px; order: 9; flex-basis: 100%; }
+      .doctop { flex-wrap: wrap; } .doctop .wd-spacer-m { flex: 1; }
+    }
   </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:1160px">
+  <div class="wd-app">
     <div class="wd-header">
       <div class="wd-icon" style="background:#EAB308;color:#000">📝</div>
-      <div>
-        <h1>Notes & Checklists</h1>
-        <div class="wd-sub">Fast Markdown Notes · Auto-save · Tags · Export .md</div>
-      </div>
+      <div><h1>Notes & Checklists</h1><div class="wd-sub">Docs, checklists and daily journals · links between docs · tags and folders</div></div>
       <div class="wd-spacer"></div>
-      <button class="wd-btn wd-btn-primary" id="btnNewNote">+ New Note</button>
-      <button class="wd-btn" id="btnExportMd">⬇ Export .md</button>
-      <button class="wd-btn wd-btn-ghost" id="btnDeleteNote" title="Delete current note">🗑</button>
+      <button class="wd-btn" id="searchBtn" title="Quick search (Ctrl+K)">🔍 Search</button>
+      <button class="wd-btn wd-btn-primary" id="newDoc">＋ New doc</button>
+      <button class="wd-btn" id="newMenu" title="New from template">▾</button>
+      <button class="wd-btn" id="moreMenu" title="Import & export">⋯</button>
     </div>
 
-    <div class="layout">
-      <!-- Notes List Sidebar -->
-      <div class="sidebar">
-        <input type="text" id="searchInput" class="wd-input" placeholder="Search notes…">
-        <div id="notesList" style="display:flex;flex-direction:column;gap:8px"></div>
-      </div>
-
-      <!-- Editor Area -->
-      <div class="editor-pane">
-        <div class="wd-row" style="gap:8px">
-          <input type="text" id="noteTitle" class="note-input-title" placeholder="Note Title…">
-          <select id="noteColorSelect" class="wd-input" style="max-width:130px;font-size:12px">
-            <option value="#EAB308">🟡 Yellow</option>
-            <option value="#388BFD">🔵 Blue</option>
-            <option value="#10B981">🟢 Green</option>
-            <option value="#EC4899">🌸 Pink</option>
-            <option value="#8B5CF6">🟣 Purple</option>
+    <div class="nt" id="nt">
+      <aside class="side">
+        <nav class="nav" id="nav"></nav>
+        <div class="listhead">
+          <b class="wd-grow" id="listTitle">All docs</b>
+          <input class="wd-input" type="date" id="jumpDate" style="width:auto;padding:4px 8px" hidden aria-label="Open journal for a day">
+          <button class="wd-btn wd-btn-sm" id="emptyTrash" hidden>Empty trash</button>
+          <label class="wd-small wd-muted" id="doneWrap" hidden><input type="checkbox" id="showDone"> Show done</label>
+          <select class="wd-select" id="sort" style="width:auto;padding:4px 8px;font-size:12px" aria-label="Sort">
+            <option value="-updatedAt">Last edited</option><option value="-createdAt">Created</option><option value="title">Title</option>
           </select>
         </div>
-        <textarea id="noteContent" class="note-textarea" placeholder="Write markdown or checklist items here…
-# Example Heading
-- [ ] Task 1
-- [x] Task 2 completed
-**Bold idea** or code snippet:
-```bash
-echo 'Hello WebDeck'
-```"></textarea>
-      </div>
+        <input class="wd-input" id="filter" type="search" placeholder="Filter this list…" aria-label="Filter">
+        <div class="docs" id="docList"></div>
+      </aside>
+
+      <main class="doc" id="docPane">
+        <div class="empty" id="emptyDoc">
+          <div style="font-size:44px">📝</div>
+          <p>Pick a doc, or start a new one.</p>
+          <button class="wd-btn wd-btn-primary" id="emptyNew">＋ New doc</button>
+          <button class="wd-btn" id="emptyToday">🗓️ Today's journal</button>
+        </div>
+        <div id="docBody" style="display:none;flex-direction:column;gap:8px;flex:1;min-height:0">
+          <div class="doctop">
+            <button class="wd-btn wd-btn-sm back" id="back">‹ Docs</button>
+            <button class="iconbtn" id="docIcon" title="Change icon">📄</button>
+            <input class="title" id="docTitle" placeholder="Untitled" aria-label="Title">
+            <span class="wd-spacer-m"></span><button class="star" id="fav" title="Favourite">☆</button>
+            <div class="wd-tabs" id="modes" style="flex-wrap:nowrap;flex:none">
+              <button class="wd-tab" data-mode="edit" title="Write (Ctrl+E switches)">✎</button>
+              <button class="wd-tab" data-mode="split" title="Write and preview">◫</button>
+              <button class="wd-tab" data-mode="read" title="Read">👁</button>
+            </div>
+            <button class="wd-btn wd-btn-sm" id="panelBtn" title="Outline, links and info">☰</button>
+            <button class="wd-btn wd-btn-sm" id="docMenu" title="More">⋯</button>
+          </div>
+          <div class="banner" id="trashBanner" hidden>🗑 This doc is in the trash. <span class="wd-grow"></span><button class="wd-btn wd-btn-sm" id="restore">Restore</button><button class="wd-btn wd-btn-sm wd-btn-danger" id="destroy">Delete forever</button></div>
+          <div class="props">
+            <select class="wd-select" id="docFolder" style="width:auto;padding:3px 8px;font-size:12px" aria-label="Folder"></select>
+            <div class="chips" id="tagChips"></div>
+            <input class="taginput" id="tagInput" placeholder="＋ tag" list="tagList" aria-label="Add tag"><datalist id="tagList"></datalist>
+            <span class="wd-spacer"></span>
+            <div class="swatches" id="swatches"></div>
+          </div>
+          <div class="toolbar" id="toolbar">
+            <button data-fmt="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+            <button data-fmt="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+            <button data-fmt="strike" title="Strikethrough"><s>S</s></button>
+            <button data-fmt="mark" title="Highlight">🖍</button>
+            <button data-fmt="code" title="Inline code">&lt;/&gt;</button>
+            <span class="sep"></span>
+            <button data-fmt="h1" title="Heading 1">H1</button>
+            <button data-fmt="h2" title="Heading 2">H2</button>
+            <button data-fmt="h3" title="Heading 3">H3</button>
+            <span class="sep"></span>
+            <button data-fmt="todo" title="To-do (Ctrl+Enter ticks)">☑</button>
+            <button data-fmt="bullet" title="Bulleted list">•</button>
+            <button data-fmt="numbered" title="Numbered list">1.</button>
+            <button data-fmt="quote" title="Quote">❝</button>
+            <span class="sep"></span>
+            <button data-fmt="doclink" title="Link to a doc ([[)">📄</button>
+            <button data-fmt="link" title="Web link">🔗</button>
+            <button data-fmt="slash" title="Insert a block (/)">＋</button>
+          </div>
+          <div class="panes split" id="panes">
+            <textarea class="editor" id="editor" spellcheck="true" placeholder="Start writing… Type / for blocks, [[ to link a doc, #tag to tag."></textarea>
+            <div class="md" id="preview"></div>
+          </div>
+        </div>
+      </main>
+
+      <aside class="panel" id="panel">
+        <h4>Progress</h4>
+        <div id="progress" class="wd-small wd-muted">No to-dos yet</div>
+        <h4>Outline</h4>
+        <div class="outline" id="outline"></div>
+        <h4>Linked from</h4>
+        <div class="backlinks" id="backlinks"></div>
+        <h4>Links to</h4>
+        <div class="backlinks" id="outlinks"></div>
+        <h4>Info</h4>
+        <div class="info" id="info"></div>
+      </aside>
     </div>
   </div>
-
+  <div class="pop" id="pop" hidden></div>
+  <div class="dlg" id="dlg" hidden><div class="wd-card" id="dlgCard"></div></div>
+  <div class="mirror" id="mirror"></div>
+  <script src="/__webdeck/vendor/jszip.min.js"></script>
+  <script src="md.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

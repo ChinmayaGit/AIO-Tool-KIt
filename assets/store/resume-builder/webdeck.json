@@ -1,0 +1,11 @@
+{
+  "id": "resume-builder",
+  "name": "Resume Builder",
+  "version": "1.0.1",
+  "description": "Build a resume from a simple form with four templates, or write it in LaTeX, and save a clean PDF with selectable text and clickable links. Live preview, autosave, works offline.",
+  "category": "Documents",
+  "icon": "resume",
+  "color": "#0EA5E9",
+  "permissions": ["files"],
+  "author": "WebDeck"
+}

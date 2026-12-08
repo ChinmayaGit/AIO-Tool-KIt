@@ -10,18 +10,19 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 import 'data/repositories/app_repository.dart';
 import 'data/services/archive_extractor_service.dart';
-import 'data/services/github_service.dart';
 import 'data/services/local_server_service.dart';
 import 'data/services/storage_service.dart';
 import 'runtime/app_data_store.dart';
 import 'runtime/cloud_service.dart';
 import 'runtime/job_scheduler.dart';
 import 'runtime/link_service.dart';
+import 'runtime/localsend_service.dart';
 import 'runtime/notification_service.dart';
 import 'runtime/runtime_host.dart';
 import 'runtime/settings_service.dart';
 import 'runtime/shortcut_service.dart';
 import 'runtime/store_service.dart';
+import 'runtime/upstream_service.dart';
 import 'runtime/tools_service.dart';
 import 'ui/core/theme.dart';
 import 'ui/features/catalog/view_models/catalog_view_model.dart';
@@ -44,12 +45,10 @@ void main() async {
   }
 
   final storageService = StorageService();
-  final gitHubService = GitHubService();
   final extractorService = ArchiveExtractorService();
   final serverService = LocalServerService();
 
   final repository = AppRepository(
-    gitHubService: gitHubService,
     extractorService: extractorService,
     storageService: storageService,
     serverService: serverService,
@@ -74,6 +73,9 @@ void main() async {
   final link = LinkService(baseDir, notifications);
   await link.load();
   runtime.link = link;
+  final share = LocalSendService(baseDir, link.receivedDir, notifications);
+  runtime.share = share;
+  unawaited(share.load());
   final cloud = CloudService(notifications);
   runtime.cloud = cloud;
   unawaited(cloud.start());
@@ -104,6 +106,7 @@ void main() async {
     ..cloud = cloud
     ..onInstalled = runtime.ensureRequirements;
   final catalog = CatalogViewModel(repository, settings: settings);
+  final upstream = UpstreamService(baseDir, tools: tools);
   unawaited(
     store.refresh().then((_) => store.updateBundledApps()).then((n) async {
       if (n > 0) catalog.loadApps();
@@ -112,6 +115,9 @@ void main() async {
         final m = app.manifest;
         if (m != null && m.requires.isNotEmpty) await runtime.ensureRequirements(m);
       }
+      // Then see whether the projects the apps follow (and yt-dlp) have new releases.
+      await upstream.track(store.entries.map((e) => e.manifest));
+      await upstream.check();
     }),
   );
   scheduler.start();
@@ -126,7 +132,9 @@ void main() async {
         ChangeNotifierProvider.value(value: tools),
         ChangeNotifierProvider.value(value: scheduler),
         ChangeNotifierProvider.value(value: store),
+        ChangeNotifierProvider.value(value: upstream),
         ChangeNotifierProvider.value(value: link),
+        ChangeNotifierProvider.value(value: share),
         ChangeNotifierProvider.value(value: cloud),
         ChangeNotifierProvider(create: (_) => ShellNavigation()),
         Provider.value(value: storageService),
@@ -162,7 +170,7 @@ class WebDeckApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Toolkit',
+      title: WebDeckTheme.appName,
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: WebDeckTheme.darkTheme,
@@ -170,6 +178,7 @@ class WebDeckApp extends StatelessWidget {
       builder: (context, child) => Stack(
         textDirection: TextDirection.ltr,
         children: [
+          const Positioned.fill(child: AppBackdrop()),
           if (child != null) Positioned.fill(child: child),
           const JobRunnerHost(),
         ],

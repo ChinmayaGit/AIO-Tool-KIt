@@ -1,7 +1,7 @@
 {
   "id": "bills-tracker",
   "name": "Bills & Subscriptions Tracker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Track electricity, gas, wifi, mobile bills and digital subscriptions (Netflix, Prime, Spotify). Due date countdowns, monthly spending breakdown, and best cashback payment offers.",
   "category": "Documents",
   "icon": "bill",

@@ -6,44 +6,107 @@
   <title>Live TV</title>
   <link rel="stylesheet" href="/__webdeck/ui.css">
   <style>
-    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
-    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-    .screen { background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16/9; position: relative; display: grid; place-items: center; color: #777; }
-    .screen video { width: 100%; height: 100%; position: absolute; inset: 0; }
-    .channels { max-height: calc(100vh - 210px); overflow: auto; display: flex; flex-direction: column; gap: 4px; }
-    .ch { display: flex; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
-    .ch:hover { background: var(--wd-surface-2); }
-    .ch.on { background: rgba(14,165,233,.15); }
-    .ch img { width: 42px; height: 30px; object-fit: contain; background: #fff1; border-radius: 4px; flex: none; }
-    .live { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 3px #ef444433; flex: none; }
-    .star { background: none; border: 0; color: var(--wd-muted); cursor: pointer; font-size: 16px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+    @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+    .layout > * { min-width: 0; }
+    .screen { background: #000; border-radius: 16px; overflow: hidden; aspect-ratio: 16/9; position: relative; display: grid; place-items: center; color: #888; }
+    .screen video { width: 100%; height: 100%; position: absolute; inset: 0; background: #000; }
+    .screen .msg { position: relative; z-index: 2; text-align: center; padding: 16px; pointer-events: none; }
+    .screen .radio { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #ddd; z-index: 1; pointer-events: none; }
+    .screen .radio img { max-width: 160px; max-height: 120px; object-fit: contain; }
+    .now { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+    .now b { font-size: 16px; }
+    .channels { max-height: calc(100vh - 300px); min-height: 300px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+    .ch { display: flex; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 12px; cursor: pointer; }
+    .ch:hover { background: rgba(255,255,255,.05); }
+    .ch.on { background: rgba(var(--wd-accent-rgb), .16); }
+    .ch img, .ch .noimg { width: 46px; height: 32px; object-fit: contain; background: rgba(255,255,255,.06); border-radius: 6px; flex: none; }
+    .ch .num { font: 600 11px var(--wd-mono); color: var(--wd-muted); width: 32px; text-align: right; flex: none; }
+    .ch .epg { color: var(--wd-muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .poster { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+    .poster .item { cursor: pointer; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.05); border: 1px solid var(--wd-glass-border); text-align: left; color: var(--wd-text); padding: 0; }
+    .poster .item img, .poster .item .noimg { width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block; background: rgba(255,255,255,.06); }
+    .poster .item div { padding: 6px 8px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .poster .item .bar { height: 3px; background: var(--wd-accent); padding: 0; }
+    .star { background: none; border: 0; color: var(--wd-muted); cursor: pointer; font-size: 17px; padding: 4px; }
     .star.on { color: #f59e0b; }
+    .live { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 3px #ef444433; flex: none; }
+    .guide { margin-top: 14px; }
+    .prog { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--wd-glass-border); font-size: 13px; }
+    .prog.cur { color: var(--wd-text); } .prog.cur b::after { content: "  ● LIVE"; color: #ef4444; font-size: 10.5px; }
+    .prog.past { opacity: .5; }
+    .prog small { display: block; color: var(--wd-muted); margin-top: 2px; }
+    .srcs .wd-item { gap: 8px; }
+    .dlg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+    .dlg .wd-card { max-width: 520px; width: 100%; max-height: 90vh; overflow: auto; }
+    .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    .numjump { position: absolute; top: 14px; right: 18px; font: 700 34px var(--wd-mono); color: #fff; text-shadow: 0 2px 8px #000; z-index: 3; }
+    .tabsrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
   </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:1300px">
+  <div class="wd-app">
     <div class="wd-header">
       <div class="wd-icon">📺</div>
-      <div><h1>Live TV</h1><div class="wd-sub" id="sub">Only channels that are live right now</div></div>
-      <div class="wd-spacer"></div>
-      <select class="wd-select" id="kind" style="width:auto"><option value="countries">By country</option><option value="categories">By category</option><option value="favs">Favorites</option></select>
-      <select class="wd-select" id="pick" style="width:auto;max-width:220px"></select>
-      <button class="wd-btn wd-btn-primary" id="scan">Find live channels</button>
+      <div><h1>Live TV</h1><div class="wd-sub">Free channels, your own playlists and Xtream accounts · TV guide · favourites</div></div>
     </div>
+
+    <div class="tabsrow">
+      <select class="wd-select" id="source" style="width:auto;max-width:260px" aria-label="Source"></select>
+      <div class="wd-tabs" id="kinds" hidden>
+        <button class="wd-tab" data-kind="live" aria-selected="true">Live TV</button>
+        <button class="wd-tab" data-kind="movies">Movies</button>
+        <button class="wd-tab" data-kind="series">Series</button>
+      </div>
+      <span id="freeBar" class="wd-row" style="gap:8px">
+        <select class="wd-select" id="freeKind" style="width:auto"><option value="countries">By country</option><option value="categories">By category</option></select>
+        <select class="wd-select" id="freePick" style="width:auto;max-width:220px"></select>
+        <button class="wd-btn wd-btn-primary" id="scan">Find live channels</button>
+      </span>
+      <div class="wd-spacer"></div>
+      <button class="wd-btn" id="refresh" hidden>↻ Update</button>
+      <button class="wd-btn" id="manage">＋ Playlists & accounts</button>
+    </div>
+
     <div class="layout">
       <div>
-        <div class="screen" id="screen"><span id="screenMsg">Pick a channel</span><video id="video" controls playsinline hidden></video></div>
-        <div class="wd-row" style="margin-top:10px"><b id="nowTitle" class="wd-grow"></b><span class="wd-small wd-muted" id="nowMeta"></span></div>
+        <div class="screen" id="screen">
+          <div class="msg" id="screenMsg">Pick a channel</div>
+          <div class="radio" id="radio" hidden><img id="radioLogo" alt=""><div>📻 Radio</div></div>
+          <div class="numjump" id="numJump" hidden></div>
+          <video id="video" controls playsinline hidden></video>
+        </div>
+        <div class="now">
+          <span class="live" id="liveDot" hidden></span>
+          <b id="nowTitle" class="wd-grow"></b>
+          <select class="wd-select" id="quality" style="width:auto" hidden aria-label="Quality"></select>
+          <select class="wd-select" id="audioTrack" style="width:auto" hidden aria-label="Audio track"></select>
+          <button class="wd-btn wd-btn-sm" id="prevCh" title="Previous channel (↑)" hidden>▲</button>
+          <button class="wd-btn wd-btn-sm" id="nextCh" title="Next channel (↓)" hidden>▼</button>
+          <button class="wd-btn wd-btn-sm" id="favNow" hidden>☆ Favourite</button>
+          <button class="wd-btn wd-btn-sm" id="full" hidden>⛶</button>
+        </div>
+        <div class="wd-small wd-muted" id="nowMeta" style="margin-top:4px"></div>
+        <div class="guide wd-card" id="guide" hidden>
+          <div class="wd-row"><b class="wd-grow">TV guide</b><span class="wd-small wd-muted" id="guideNote"></span></div>
+          <div id="guideList"></div>
+        </div>
       </div>
       <div class="wd-card">
-        <div class="wd-row" style="margin-bottom:8px"><input class="wd-input wd-grow" id="filter" placeholder="Filter channels…"><select class="wd-select" id="group" style="width:auto;max-width:130px"><option value="">All</option></select></div>
-        <div class="wd-small wd-muted" id="scanInfo" style="margin-bottom:6px"></div>
-        <div class="wd-progress" id="scanBar" hidden><div></div></div>
+        <div class="wd-row" style="margin-bottom:8px;gap:8px">
+          <input class="wd-input wd-grow" id="filter" type="search" placeholder="Search…" aria-label="Search">
+          <select class="wd-select" id="group" style="width:auto;max-width:150px" aria-label="Group"><option value="">All groups</option></select>
+        </div>
+        <div class="wd-small wd-muted" id="info" style="margin-bottom:6px"></div>
+        <div class="wd-progress" id="bar" hidden><div></div></div>
         <div class="channels" id="list"></div>
       </div>
     </div>
-    <p class="wd-small wd-muted" style="margin-top:16px">Channels come from the public <a href="#" id="credit">iptv-org</a> directory of freely available streams. WebDeck does not host any streams.</p>
+    <p class="wd-small wd-muted" style="margin-top:16px">Free channels come from the public <a href="#" id="credit">iptv-org</a> directory. Add your own M3U playlists or Xtream Codes logins from your provider. This app does not host or provide any streams. Keys: ↑/↓ change channel, type a number to jump, F full screen, M mute.</p>
   </div>
+  <script src="/__webdeck/vendor/hls.min.js"></script>
+  <script src="/__webdeck/vendor/mpegts.min.js"></script>
+  <script src="sources.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

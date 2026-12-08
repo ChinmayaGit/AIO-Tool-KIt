@@ -260,7 +260,7 @@ class _SetupRequirementDialogState extends State<SetupRequirementDialog> {
           final portHint = ports.isNotEmpty ? 'adb reverse tcp:${ports.first} tcp:${ports.first}' : '';
           _errorMessage =
               'Could not start the backend: $e\n\n'
-              'Python backends run with Toolkit\'s built-in Python (pure-Python packages from '
+              'Python backends run with AIO Tool Kit\'s built-in Python (pure-Python packages from '
               'requirements.txt are installed automatically; see the logs below). '
               'Node and .NET backends cannot run on Android.\n\n'
               'You can also run it on your PC and connect over ADB:\n$portHint\n'
@@ -446,7 +446,7 @@ class _SetupRequirementDialogState extends State<SetupRequirementDialog> {
                     Expanded(
                       child: Text(
                         req.setupInstructions ??
-                            'This application needs a local companion server (.NET API, Python, Node, and/or Vite). Toolkit can start it for you or you can run the commands in a terminal.',
+                            'This application needs a local companion server (.NET API, Python, Node, and/or Vite). AIO Tool Kit can start it for you or you can run the commands in a terminal.',
                         style: const TextStyle(fontSize: 12, color: WebDeckTheme.textSecondary, height: 1.4),
                       ),
                     ),
@@ -536,7 +536,7 @@ class _SetupRequirementDialogState extends State<SetupRequirementDialog> {
                                 label: 'API Check',
                                 value: req.apiCheckUrl!,
                                 badge: 'Health',
-                                badgeColor: const Color(0xFF1F6FEB),
+                                badgeColor: WebDeckTheme.primary,
                               ),
                           ],
                         ),

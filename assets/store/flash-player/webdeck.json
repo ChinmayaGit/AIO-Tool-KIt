@@ -1,7 +1,7 @@
 {
   "id": "flash-player",
   "name": "Flash Player",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Play classic Flash games and animations (.swf) safely with Ruffle, an open-source Flash emulator written in Rust and WebAssembly. Keeps a library of your SWF files. Ruffle (~29 MB) is downloaded from npm and verified during install.",
   "category": "Games",
   "icon": "flash",

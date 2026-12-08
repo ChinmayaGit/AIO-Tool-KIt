@@ -181,7 +181,7 @@ class CloudService extends ChangeNotifier {
   SupabaseClient _require() {
     final c = _client;
     if (c == null || c.auth.currentUser == null) {
-      throw CloudException('cloud_offline', lastError ?? 'Toolkit Cloud is not connected');
+      throw CloudException('cloud_offline', lastError ?? 'AIO Tool Kit Cloud is not connected');
     }
     return c;
   }
@@ -398,7 +398,7 @@ class CloudService extends ChangeNotifier {
         appId: 'calls',
         appName: 'Calls',
         title: 'Incoming $kind call',
-        body: 'From ${m.payload['callerName'] ?? 'a Toolkit user'}. Open Calls to answer.',
+        body: 'From ${m.payload['callerName'] ?? 'an AIO Tool Kit user'}. Open Calls to answer.',
       ));
     }
     notifyListeners();

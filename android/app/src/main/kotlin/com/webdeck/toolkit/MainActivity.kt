@@ -18,6 +18,8 @@ import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 
 class MainActivity : FlutterFragmentActivity() {
+    private var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "webdeck/shortcuts").setMethodCallHandler { call, result ->
@@ -67,6 +69,19 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "webdeck/files").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
+                    "multicastLock" -> {
+                        // LocalSend discovery uses UDP multicast, which Android filters without a lock.
+                        val wifi = applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                        if (call.argument<Boolean>("on") == true) {
+                            if (multicastLock == null) {
+                                multicastLock = wifi.createMulticastLock("toolkit-share").apply { setReferenceCounted(false) }
+                            }
+                            multicastLock?.acquire()
+                        } else {
+                            multicastLock?.release()
+                        }
+                        result.success(true)
+                    }
                     "publicDownloads" -> result.success(
                         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath,
                     )

@@ -1,7 +1,7 @@
 {
   "id": "doc-converter",
-  "name": "Office Converter",
-  "version": "1.1.0",
+  "name": "Document Converter",
+  "version": "1.1.1",
   "description": "Convert Word, Excel, PowerPoint, OpenDocument, Markdown, HTML, RTF, text and EPUB files: Word/Excel/PowerPoint to PDF, DOC\u2192DOCX, XLS\u2192XLSX, CSV\u21c4Excel, ODS/ODP\u2192Office, Markdown\u21c4HTML\u21c4Word and more. Uses Pandoc and LibreOffice locally.",
   "category": "Documents",
   "icon": "doc",

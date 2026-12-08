@@ -65,20 +65,71 @@
       .player { grid-template-columns: minmax(0, 1fr) auto; }
       .player:not(.expanded) .seek, .player:not(.expanded) .side.vol, .player:not(.expanded) #shuffle, .player:not(.expanded) #repeat, .player:not(.expanded) #prev { display: none; }
     }
+
+    .src { display: flex; align-items: center; gap: 8px; }
+    .src select { border-radius: 999px; width: auto; max-width: 240px; }
+    .page-h { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; flex-wrap: wrap; }
+    .page-h h2 { margin: 0; font-size: 20px; flex: 1; min-width: 160px; }
+    .shelf { margin-bottom: 22px; }
+    .shelf h3 { font-size: 15px; margin: 0 0 8px; }
+    .hscroll { display: grid; grid-auto-flow: column; grid-auto-columns: 150px; gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+    .album .ph, .album img { font-size: 40px; }
+    .album.artist img, .album.artist .ph { border-radius: 50%; }
+    .album .s { font-size: 12px; color: var(--wd-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hero { display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+    .hero img, .hero .ph { width: 190px; height: 190px; border-radius: 18px; object-fit: cover; background: var(--wd-surface-2); box-shadow: 0 8px 26px rgba(0,0,0,.35); display: grid; place-items: center; font-size: 60px; }
+    .hero.round img { border-radius: 50%; }
+    .hero h1 { font-size: 28px; margin: 4px 0; }
+    .hero .kind { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--wd-muted); font-weight: 700; }
+    .track img.cv { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; }
+    .track .d { font: 12px var(--wd-mono); color: var(--wd-muted); }
+    .track.srv { grid-template-columns: 48px 1fr auto auto auto; }
+    .stars { display: inline-flex; gap: 1px; }
+    .stars button { background: none; border: 0; color: var(--wd-muted); cursor: pointer; font-size: 15px; padding: 0 1px; }
+    .stars button.on { color: #F59E0B; }
+    .bio { color: var(--wd-muted); font-size: 13px; max-width: 760px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+    .bio.open { -webkit-line-clamp: unset; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { border: 1px solid var(--wd-border); background: var(--wd-surface); color: var(--wd-text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+    .chip:hover, .chip.on { border-color: var(--m-primary); }
+    .chip.on { background: var(--m-container); color: var(--m-primary); }
+    dialog { background: var(--wd-surface); color: var(--wd-text); border: 1px solid var(--wd-border); border-radius: 20px; padding: 18px; width: min(560px, 94vw); }
+    dialog::backdrop { background: rgba(0,0,0,.55); }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .field label { font-size: 12px; color: var(--wd-muted); font-weight: 600; }
+    .menu { display: flex; flex-direction: column; gap: 4px; }
+    .menu button { justify-content: flex-start; }
+    .rule { display: grid; grid-template-columns: 1.2fr 1.1fr 1.2fr auto; gap: 6px; margin-bottom: 6px; }
+    /* side panels: queue and lyrics */
+    .panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); z-index: 30; background: var(--wd-surface); border-left: 1px solid var(--wd-border); box-shadow: -10px 0 40px rgba(0,0,0,.35); display: flex; flex-direction: column; }
+    .panel header { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--wd-border); }
+    .panel header h2 { margin: 0; flex: 1; font-size: 17px; }
+    .panel .body { overflow: auto; padding: 8px 10px; flex: 1; }
+    .qrow { display: grid; grid-template-columns: 22px 40px 1fr auto; gap: 10px; align-items: center; padding: 6px; border-radius: 10px; cursor: pointer; }
+    .qrow:hover { background: var(--wd-surface-2); }
+    .qrow.cur { background: var(--m-container); }
+    .qrow img, .qrow .ph { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--wd-surface-2); }
+    .qrow .n { font: 11px var(--wd-mono); color: var(--wd-muted); text-align: right; }
+    .lyrics { padding: 20px 18px 60vh; font-size: 20px; font-weight: 700; line-height: 1.45; }
+    .lyrics p { margin: 0 0 14px; color: var(--wd-muted); opacity: .55; cursor: pointer; transition: all .2s; }
+    .lyrics p.on { color: var(--wd-text); opacity: 1; transform: scale(1.02); transform-origin: left; }
+    .lyrics.plain p { opacity: 1; color: var(--wd-text); font-weight: 500; font-size: 16px; cursor: default; }
+    .player .extra { display: flex; gap: 2px; align-items: center; }
+    @media (max-width: 700px) { .hide-sm { display: none !important; } .track.srv { grid-template-columns: 48px 1fr auto auto auto; } .hero img, .hero .ph { width: 130px; height: 130px; } .hero h1 { font-size: 22px; } }
+    .np-art img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
   </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:1100px">
+  <div class="wd-app">
     <div class="m-top">
       <div class="m-title">Music</div>
-      <div class="wd-small wd-muted" id="sub" style="flex:1">Your music and free music from the Internet Archive</div>
-      <div class="m-tabs wd-tabs">
-        <button class="wd-tab" data-tab="library" aria-selected="true">My music</button>
-        <button class="wd-tab" data-tab="favs" aria-selected="false">Favorites</button>
-        <button class="wd-tab" data-tab="free" aria-selected="false">Discover</button>
-      </div>
+      <div class="src"><select class="wd-select" id="source" title="Music source"></select><button class="icon-btn" id="btnSettings" title="Settings">⚙︎</button></div>
+      <div class="wd-small wd-muted" id="sub" style="flex:1"></div>
+      <div class="m-tabs wd-tabs" id="tabs"></div>
     </div>
-    <section id="library">
+
+    <!-- device sources -->
+    <section id="library" hidden>
       <div class="m-actions">
         <input class="wd-input m-search" id="filter" placeholder="Search your songs">
         <div class="wd-spacer"></div>
@@ -92,10 +143,16 @@
     <section id="free" hidden>
       <form id="fForm" class="m-actions">
         <input class="wd-input m-search" id="fq" placeholder="Search artists, genres or albums, e.g. jazz, lo-fi…" style="max-width:none">
-        <select class="wd-select" id="fcol" style="width:auto;border-radius:999px"><option value="all">All open audio</option><option value="netlabels">Netlabels</option><option value="etree">Live concerts</option><option value="opensource_audio">Community audio</option><option value="audio_music">Music & arts</option></select>
+        <select class="wd-select" id="fcol" style="width:auto;border-radius:999px"><option value="all">All open audio</option><option value="netlabels">Netlabels</option><option value="etree">Live concerts</option><option value="opensource_audio">Community audio</option></select>
         <button class="m-btn filled">Search</button>
       </form>
       <div id="freeOut"><div class="wd-empty"><div class="wd-empty-icon">🎶</div>Millions of free, legal recordings to stream or download.</div></div>
+    </section>
+
+    <!-- server sources -->
+    <section id="server" hidden>
+      <form class="m-actions" id="sForm"><input class="wd-input m-search" id="sq" placeholder="Search this server" autocomplete="off"><div class="wd-spacer"></div><button class="m-btn" type="button" id="sBack" hidden>← Back</button></form>
+      <div id="sOut"></div>
     </section>
   </div>
 
@@ -113,9 +170,54 @@
       </div>
       <div class="seek"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="dur">0:00</span></div>
     </div>
-    <div class="side vol"><svg class="i" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg><input type="range" id="vol" min="0" max="100" value="80" style="max-width:130px"></div>
+    <div class="side vol"><span class="extra"><button class="icon-btn" id="btnLyrics" title="Lyrics">♫</button><button class="icon-btn" id="btnQueue" title="Queue">☰</button><button class="icon-btn heart" id="npFav" title="Favorite" hidden></button></span><svg class="i" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg><input type="range" id="vol" min="0" max="100" value="80" style="max-width:130px"></div>
   </div>
   <audio id="audio" preload="metadata"></audio>
+  <audio id="audio2" preload="none"></audio>
+
+  <aside class="panel" id="pQueue" hidden><header><h2>Queue</h2><button class="wd-btn wd-btn-sm" id="qSave">Save as playlist</button><button class="wd-btn wd-btn-sm wd-btn-ghost" id="qClear">Clear</button><button class="icon-btn" data-close="pQueue">✕</button></header><div class="body" id="qList"></div></aside>
+  <aside class="panel" id="pLyrics" hidden><header><h2 id="lyTitle">Lyrics</h2><span class="wd-small wd-muted" id="lySrc"></span><button class="icon-btn" data-close="pLyrics">✕</button></header><div class="body"><div class="lyrics" id="lyBody"></div></div></aside>
+
+  <dialog id="dlgServer">
+    <h2 style="margin-bottom:6px">Connect a music server</h2>
+    <p class="wd-small wd-muted" style="margin-bottom:12px">Navidrome, Jellyfin, or any OpenSubsonic / Subsonic server (Gonic, Airsonic, Ampache, LMS…).</p>
+    <div class="field"><label for="svType">Server type</label><select class="wd-select" id="svType"><option value="subsonic">Navidrome / OpenSubsonic / Subsonic</option><option value="jellyfin">Jellyfin</option></select></div>
+    <div class="field"><label for="svUrl">Address</label><input class="wd-input" id="svUrl" placeholder="http://192.168.1.10:4533" autocomplete="off"></div>
+    <div class="wd-row" style="gap:10px"><div class="field" style="flex:1"><label for="svUser">User name</label><input class="wd-input" id="svUser" autocomplete="username"></div><div class="field" style="flex:1"><label for="svPass">Password</label><input class="wd-input" id="svPass" type="password" autocomplete="current-password"></div></div>
+    <div class="field"><label for="svName">Name (optional)</label><input class="wd-input" id="svName" placeholder="Home server"></div>
+    <p class="wd-small wd-muted">Your password is not stored: only a login token is kept on this device.</p>
+    <div class="wd-row" style="margin-top:12px"><div class="wd-spacer"></div><button class="wd-btn" id="svCancel">Cancel</button><button class="wd-btn wd-btn-primary" id="svOk">Connect</button></div>
+  </dialog>
+
+  <dialog id="dlgSettings">
+    <h2 style="margin-bottom:12px">Playback</h2>
+    <div class="field"><label for="stFade">Crossfade between songs <span id="stFadeV"></span></label><input type="range" id="stFade" min="0" max="12" step="1"></div>
+    <label class="wd-row wd-small" style="margin-bottom:10px"><input type="checkbox" id="stGapless"> Gapless: load the next song early</label>
+    <div class="wd-row" style="gap:10px"><div class="field" style="flex:1"><label for="stFormat">Server streaming format</label><select class="wd-select" id="stFormat"><option value="raw">Original file</option><option value="mp3">MP3</option><option value="opus">Opus</option><option value="aac">AAC</option></select></div>
+      <div class="field" style="flex:1"><label for="stRate">Maximum bitrate</label><select class="wd-select" id="stRate"><option value="0">No limit</option><option value="320">320 kbps</option><option value="256">256 kbps</option><option value="192">192 kbps</option><option value="128">128 kbps</option><option value="96">96 kbps</option></select></div></div>
+    <label class="wd-row wd-small" style="margin-bottom:8px"><input type="checkbox" id="stScrobble"> Report plays to the server (scrobble, play counts, "now playing")</label>
+    <label class="wd-row wd-small" style="margin-bottom:8px"><input type="checkbox" id="stLrclib"> Find missing lyrics on LRCLIB</label>
+    <h2 style="margin:16px 0 8px">Servers</h2>
+    <div id="stServers"></div>
+    <div class="wd-row" style="margin-top:12px"><button class="wd-btn wd-btn-sm" id="stAdd">＋ Add server</button><div class="wd-spacer"></div><button class="wd-btn wd-btn-primary" id="stDone">Done</button></div>
+  </dialog>
+
+  <dialog id="dlgMenu"><h2 id="muTitle" style="margin-bottom:10px;font-size:16px"></h2><div class="menu" id="muItems"></div></dialog>
+
+  <dialog id="dlgSmart" style="width:min(720px,96vw)">
+    <h2 style="margin-bottom:12px" id="smTitle">Smart playlist</h2>
+    <div class="wd-row" style="gap:10px"><div class="field" style="flex:2"><label for="smName">Name</label><input class="wd-input" id="smName"></div>
+      <div class="field" style="flex:1"><label for="smMatch">Songs must match</label><select class="wd-select" id="smMatch"><option value="all">all rules</option><option value="any">any rule</option></select></div></div>
+    <div id="smRules"></div>
+    <button class="wd-btn wd-btn-sm" id="smAddRule">＋ Rule</button>
+    <div class="wd-row" style="gap:10px;margin-top:12px"><div class="field" style="flex:1"><label for="smSort">Sort by</label><select class="wd-select" id="smSort"></select></div>
+      <div class="field" style="flex:1"><label for="smOrder">Order</label><select class="wd-select" id="smOrder"><option value="asc">Ascending</option><option value="desc">Descending</option></select></div>
+      <div class="field" style="flex:1"><label for="smLimit">Limit</label><input class="wd-input" id="smLimit" type="number" min="0" placeholder="No limit"></div></div>
+    <label class="wd-row wd-small"><input type="checkbox" id="smPublic"> Public</label>
+    <div class="wd-row" style="margin-top:12px"><div class="wd-spacer"></div><button class="wd-btn" id="smCancel">Cancel</button><button class="wd-btn wd-btn-primary" id="smSave">Save</button></div>
+  </dialog>
+
+  <script src="servers.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

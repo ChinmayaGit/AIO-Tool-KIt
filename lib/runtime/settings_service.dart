@@ -10,7 +10,6 @@ class SettingsService extends ChangeNotifier {
 
   SettingsService(this._baseDir);
 
-  bool _developerMode = false;
   bool _backgroundJobs = true;
   bool _systemNotifications = true;
   bool _showFeeds = true;
@@ -42,8 +41,6 @@ class SettingsService extends ChangeNotifier {
   /// Wrap store rows onto new lines instead of scrolling sideways.
   bool get storeSqueeze => _storeSqueeze;
 
-  /// Shows sideloading (GitHub / zip / folder installs) and backend tooling.
-  bool get developerMode => _developerMode;
   bool get backgroundJobs => _backgroundJobs;
   bool get systemNotifications => _systemNotifications;
   bool get showFeeds => _showFeeds;
@@ -59,7 +56,6 @@ class SettingsService extends ChangeNotifier {
       final file = await _file();
       if (await file.exists()) {
         final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-        _developerMode = json['developerMode'] as bool? ?? false;
         _backgroundJobs = json['backgroundJobs'] as bool? ?? true;
         _systemNotifications = json['systemNotifications'] as bool? ?? true;
         _showFeeds = json['showFeeds'] as bool? ?? true;
@@ -79,7 +75,6 @@ class SettingsService extends ChangeNotifier {
     final file = await _file();
     await file.writeAsString(
       const JsonEncoder.withIndent('  ').convert({
-        'developerMode': _developerMode,
         'backgroundJobs': _backgroundJobs,
         'systemNotifications': _systemNotifications,
         'showFeeds': _showFeeds,
@@ -105,11 +100,6 @@ class SettingsService extends ChangeNotifier {
 
   Future<void> setStoreSqueeze(bool v) async {
     _storeSqueeze = v;
-    await _save();
-  }
-
-  Future<void> setDeveloperMode(bool v) async {
-    _developerMode = v;
     await _save();
   }
 

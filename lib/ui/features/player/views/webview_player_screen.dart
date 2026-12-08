@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../data/models/installed_app.dart';
 import '../../../../runtime/app_icons.dart';
+import '../../../../runtime/manifest.dart';
 import '../../../../runtime/shortcut_service.dart';
 import '../../../core/theme.dart';
 import '../../catalog/view_models/catalog_view_model.dart';
@@ -61,6 +62,19 @@ class _WebViewPlayerScreenState extends State<WebViewPlayerScreen> {
       ok = results.values.every((s) => s.isGranted || s.isLimited);
     } catch (_) {}
     return ok ? request.grant() : request.deny();
+  }
+
+  /// Geolocation is only offered to apps that declare the `location`
+  /// permission, and only after the OS grants location to the host app.
+  Future<GeolocationPermissionsResponse> _onGeolocationPrompt(GeolocationPermissionsRequestParams request) async {
+    final allowed = widget.app.manifest?.has(RuntimePermission.location) ?? false;
+    if (!allowed) return const GeolocationPermissionsResponse(allow: false, retain: false);
+    var ok = false;
+    try {
+      final status = await Permission.locationWhenInUse.request();
+      ok = status.isGranted || status.isLimited;
+    } catch (_) {}
+    return GeolocationPermissionsResponse(allow: ok, retain: false);
   }
 
   void _initWebView() {
@@ -134,6 +148,7 @@ class _WebViewPlayerScreenState extends State<WebViewPlayerScreen> {
         androidController.setAllowContentAccess(true);
         androidController.setMixedContentMode(MixedContentMode.alwaysAllow);
         androidController.setOnPlatformPermissionRequest(_onMediaPermissionRequest);
+        androidController.setGeolocationPermissionsPromptCallbacks(onShowPrompt: _onGeolocationPrompt);
         androidController.setOnShowFileSelector((FileSelectorParams params) async {
           try {
             FileType pickerType = FileType.any;
@@ -261,7 +276,7 @@ class _WebViewPlayerScreenState extends State<WebViewPlayerScreen> {
     final ready = _isWebViewSupported && _controller != null;
     return AppBar(
       toolbarHeight: 48,
-      backgroundColor: WebDeckTheme.surface,
+      backgroundColor: WebDeckTheme.bar,
       surfaceTintColor: Colors.transparent,
       titleSpacing: 0,
       leading: IconButton(

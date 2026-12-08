@@ -25,8 +25,8 @@
       transition: all .2s;
     }
     .profile-pill:hover {
-      border-color: #388BFD;
-      background: rgba(56,139,253,.08);
+      border-color: #FF6B2C;
+      background: rgba(255,107,44,.08);
     }
     .transport-bar {
       display: flex;
@@ -53,7 +53,7 @@
 
     /* Caller ID Quick Card */
     .my-number-card {
-      background: linear-gradient(135deg, rgba(22,163,74,.12), rgba(56,139,253,.12));
+      background: linear-gradient(135deg, rgba(22,163,74,.12), rgba(255,107,44,.12));
       border: 1px solid rgba(22,163,74,.3);
       border-radius: 14px;
       padding: 14px 18px;
@@ -89,8 +89,8 @@
       margin-bottom: -1px;
     }
     .call-tab.active {
-      color: var(--wd-primary, #388BFD);
-      border-bottom-color: var(--wd-primary, #388BFD);
+      color: var(--wd-primary, #FF6B2C);
+      border-bottom-color: var(--wd-primary, #FF6B2C);
     }
 
     /* Main Dual-Column Layout: Dialer + Contacts together */
@@ -169,10 +169,10 @@
     }
     .dial-key:hover {
       background: rgba(255,255,255,.08);
-      border-color: #388BFD;
+      border-color: #FF6B2C;
     }
     .dial-key:active {
-      background: rgba(56,139,253,.2);
+      background: rgba(255,107,44,.2);
       transform: scale(.95);
     }
     .dial-key-digit {
@@ -249,7 +249,7 @@
       transition: border-color .15s;
     }
     .contact-card:hover {
-      border-color: rgba(56,139,253,.5);
+      border-color: rgba(255,107,44,.5);
     }
     .contact-avatar {
       width: 42px;
@@ -353,6 +353,50 @@
     .btn-toggle { background: rgba(255,255,255,.15); color: #fff; }
     .btn-toggle:hover { background: rgba(255,255,255,.25); }
     .btn-toggle.active { background: #EF4444; }
+    .btn-toggle.on { background: var(--wd-accent, #FF6B2C); }
+    .call-controls { flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); gap: 8px !important; padding: 8px 12px !important; z-index: 6; }
+    .call-controls .call-btn { width: 44px; height: 44px; font-size: 18px; position: relative; }
+    .call-controls .call-btn:disabled { opacity: .4; cursor: default; }
+    .cbadge { position: absolute; top: -3px; right: -3px; background: #EF4444; color: #fff; font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 5px; }
+    .call-stage { height: min(70vh, 620px) !important; }
+    .call-hud { z-index: 6; }
+    .quality { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; }
+    .quality i { width: 3px; background: rgba(255,255,255,.25); border-radius: 1px; }
+    .quality i:nth-child(1) { height: 5px; } .quality i:nth-child(2) { height: 8px; } .quality i:nth-child(3) { height: 12px; }
+    .quality.q3 i.on { background: #10B981; } .quality.q2 i.on { background: #F59E0B; } .quality.q1 i.on { background: #EF4444; }
+    .peer-badges { position: absolute; top: 18px; right: 18px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; z-index: 6; max-width: 60%; }
+    .pb { background: rgba(0,0,0,.65); color: #E2E8F0; padding: 5px 10px; border-radius: 999px; font-size: 12px; border: 1px solid rgba(255,255,255,.12); }
+    .pb.hand { background: rgba(245,158,11,.85); color: #111; } .pb.rec { background: rgba(239,68,68,.85); color: #fff; }
+    .react-bar, .meet-menu { position: absolute; bottom: 86px; left: 50%; transform: translateX(-50%); background: rgba(15,18,26,.95); border: 1px solid rgba(255,255,255,.15); border-radius: 18px; padding: 6px; z-index: 8; display: flex; gap: 2px; }
+    .react-bar button { background: none; border: 0; font-size: 24px; width: 42px; height: 42px; border-radius: 10px; cursor: pointer; }
+    .react-bar button:hover { background: rgba(255,255,255,.1); }
+    .meet-menu { flex-direction: column; min-width: 220px; left: auto; right: 16px; transform: none; }
+    .meet-menu button { background: none; border: 0; color: #E2E8F0; text-align: left; padding: 9px 12px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 13.5px; }
+    .meet-menu button:hover { background: rgba(255,255,255,.08); }
+    .meet-menu button.on { color: var(--wd-accent, #FF6B2C); font-weight: 600; }
+    .meet-menu button:disabled { opacity: .4; cursor: default; }
+    .reaction-float { position: absolute; bottom: 90px; font-size: 40px; z-index: 7; pointer-events: none; animation: floatUp 3.2s ease-out forwards; }
+    @keyframes floatUp { 0% { transform: translateY(0) scale(.6); opacity: 0; } 12% { opacity: 1; transform: translateY(-20px) scale(1.1); } 100% { transform: translateY(-320px) scale(1); opacity: 0; } }
+    .meet-chat { position: absolute; top: 0; right: 0; bottom: 0; width: min(340px, 100%); background: rgba(12,15,22,.96); border-left: 1px solid rgba(255,255,255,.1); z-index: 9; display: flex; flex-direction: column; }
+    .meet-chat header { display: flex; align-items: center; padding: 12px 14px; color: #E2E8F0; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .meet-chat header button { margin-left: auto; background: none; border: 0; color: #94A3B8; font-size: 18px; cursor: pointer; }
+    .meet-chat-list { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .mc { max-width: 85%; padding: 7px 11px; border-radius: 14px; color: #E2E8F0; font-size: 13.5px; word-break: break-word; white-space: pre-wrap; }
+    .mc.them { background: rgba(255,255,255,.08); align-self: flex-start; } .mc.me { background: var(--wd-accent, #FF6B2C); color: #fff; align-self: flex-end; }
+    .mc small { display: block; opacity: .65; font-size: 10.5px; margin-top: 2px; } .mc a { color: inherit; }
+    .meet-chat footer { display: flex; gap: 6px; padding: 10px; border-top: 1px solid rgba(255,255,255,.08); }
+    .meet-stats { position: absolute; top: 56px; left: 18px; background: rgba(0,0,0,.75); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 10px 12px; color: #E2E8F0; font-size: 12px; z-index: 6; min-width: 210px; }
+    .meet-stats div { display: flex; justify-content: space-between; gap: 14px; padding: 2px 0; } .meet-stats span { color: #94A3B8; }
+    .meet-dlg { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .meet-dlg .wd-card { max-width: 420px; width: 100%; }
+    .ml { display: block; font-size: 12px; color: var(--wd-muted); margin-bottom: 10px; } .ml select { width: 100%; margin-top: 4px; }
+    .mc2 { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; }
+    .call-stage.tile { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; align-items: stretch; }
+    .call-stage.tile .remote-video { display: block !important; width: 100%; height: 100%; border-radius: 12px; background: #111827; }
+    .call-stage.tile .local-pip { position: static !important; width: 100% !important; height: 100%; aspect-ratio: auto; display: block !important; border-radius: 12px; }
+    .call-stage.tile #callOverlayText { display: none; }
+    .call-stage:fullscreen { height: 100vh !important; border-radius: 0; }
+    @media (max-width: 640px) { .call-controls .call-btn { width: 40px; height: 40px; font-size: 16px; } .call-stage.tile { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
 
     /* Modals - Hidden by default unless active */
     .call-modal-overlay {
@@ -396,7 +440,7 @@
   </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:1080px">
+  <div class="wd-app">
     
     <!-- Top Bar -->
     <div class="wd-header">
@@ -463,7 +507,10 @@
           <span id="callHudTransport">Local Wi-Fi P2P</span>
           <span>·</span>
           <span id="callHudStats"></span>
+          <span class="quality" id="quality" title="Connection quality"></span>
         </div>
+        <div class="peer-badges" id="peerBadges"></div>
+        <div class="meet-stats" id="meetStats" hidden></div>
 
         <!-- Center Overlay Text -->
         <div id="callOverlayText" style="position:absolute;color:#fff;text-align:center;z-index:2">
@@ -482,8 +529,28 @@
         <div class="call-controls" id="callControls">
           <button class="call-btn btn-toggle" id="btnToggleMic" title="Mute/Unmute Mic">🎤</button>
           <button class="call-btn btn-toggle" id="btnToggleCam" title="Toggle Camera">📹</button>
+          <button class="call-btn btn-toggle" id="btnShare" title="Share your screen (D)">🖥</button>
+          <button class="call-btn btn-toggle" id="btnChat" title="Chat (C)">💬<span class="cbadge" id="chatBadge" hidden></span></button>
+          <button class="call-btn btn-toggle" id="btnReact" title="Reactions">😊</button>
+          <button class="call-btn btn-toggle" id="btnHand" title="Raise hand (R)">✋</button>
           <button class="call-btn btn-toggle" id="btnToggleSpeaker" title="Switch Output / Speaker">🔊</button>
+          <button class="call-btn btn-toggle" id="btnMore" title="More">⋯</button>
           <button class="call-btn btn-hangup" id="btnEndCall" title="End Call">📞</button>
+        </div>
+        <div class="react-bar" id="reactBar" hidden></div>
+        <div class="meet-menu" id="meetMenu" hidden>
+          <button id="btnRecord">⏺ Record this call</button>
+          <button id="btnTile">▦ Tile view (T)</button>
+          <button id="btnPip" disabled>⧉ Picture-in-picture</button>
+          <button data-k="full">⛶ Full screen (F)</button>
+          <button data-k="flip">🔄 Switch camera</button>
+          <button data-k="stats">📊 Connection stats (S)</button>
+          <button data-k="settings">🎛 Audio & video settings</button>
+        </div>
+        <div class="meet-chat" id="meetChat" hidden>
+          <header>💬 Chat <button id="meetChatClose" title="Close">✕</button></header>
+          <div class="meet-chat-list" id="meetChatList"></div>
+          <footer><input class="wd-input" id="meetChatInput" placeholder="Message…" style="flex:1"><button class="wd-btn wd-btn-primary" id="meetChatSend">Send</button></footer>
         </div>
       </div>
     </div>
@@ -509,7 +576,7 @@
         </div>
         <div style="display:flex;gap:8px;align-items:center">
           <button class="wd-btn wd-btn-sm" id="btnQuickCopyNumber" title="Copy your number">📋 Copy Number</button>
-          <button class="wd-btn wd-btn-sm" id="btnQuickRandomize" title="Generate another random unassigned number" style="background:rgba(56,139,253,.15);color:#388BFD;border-color:rgba(56,139,253,.3)">🎲 Randomize Number</button>
+          <button class="wd-btn wd-btn-sm" id="btnQuickRandomize" title="Generate another random unassigned number" style="background:rgba(255,107,44,.15);color:#FF6B2C;border-color:rgba(255,107,44,.3)">🎲 Randomize Number</button>
           <button class="wd-btn wd-btn-sm" id="btnQuickEditProfile" title="Edit your caller name or enter specific phone number">✏️ Edit ID</button>
         </div>
       </div>
@@ -639,7 +706,7 @@
       <div style="margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
           <label style="font-size:12px;font-weight:700">Your Phone / Caller Number</label>
-          <button type="button" class="wd-btn wd-btn-sm" id="btnGenRandomNumber" style="font-size:11px;padding:3px 10px;background:rgba(56,139,253,.15);color:#388BFD;border-color:rgba(56,139,253,.3)">
+          <button type="button" class="wd-btn wd-btn-sm" id="btnGenRandomNumber" style="font-size:11px;padding:3px 10px;background:rgba(255,107,44,.15);color:#FF6B2C;border-color:rgba(255,107,44,.3)">
             🎲 Generate Random Number
           </button>
         </div>
@@ -676,8 +743,10 @@
     </div>
   </div>
 
+  <div class="meet-dlg" id="meetDlg" hidden><div class="wd-card" id="meetDlgCard"></div></div>
   <script src="/__webdeck/ui.js"></script>
   <script src="linkkit.js"></script>
+  <script src="meet.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

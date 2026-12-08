@@ -1,8 +1,8 @@
 {
   "id": "notes",
-  "name": "Markdown Notes & Checklists",
-  "version": "1.0.0",
-  "description": "Fast, distraction-free markdown notes, checklists, color tags, instant search, pin notes, and export to .md / .txt files.",
+  "name": "Notes & Checklists",
+  "version": "2.0.0",
+  "description": "Docs, checklists and daily journals with links between docs, backlinks, tags, folders, favourites, a tasks view, templates, trash and Markdown import/export.",
   "category": "Documents",
   "icon": "note",
   "color": "#EAB308",

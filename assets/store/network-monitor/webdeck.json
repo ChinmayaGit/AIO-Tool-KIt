@@ -1,7 +1,7 @@
 {
   "id": "network-monitor",
   "name": "Network Monitor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "See this device's network, every WebDeck device connected on your Wi-Fi, internet and cloud status, live latency and a quick download speed test.",
   "category": "Network",
   "icon": "network",

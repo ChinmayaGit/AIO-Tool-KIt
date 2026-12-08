@@ -3,61 +3,175 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Text Scanner (OCR)</title>
+  <title>Text Scanner</title>
   <link rel="stylesheet" href="/__webdeck/ui.css">
   <style>
-    .ocr-layout { display: flex; gap: 16px; height: calc(100vh - 120px); min-height: 500px; }
-    .image-pane { flex: 1; background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
-    .image-preview { flex: 1; display: flex; align-items: center; justify-content: center; padding: 14px; overflow: hidden; background: #000; }
-    .image-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
-    .text-pane { flex: 1; background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-    .extracted-text { flex: 1; width: 100%; background: #0F172A; border: 1px solid var(--wd-border); border-radius: 8px; padding: 12px; color: #F8FAFC; font-family: monospace; font-size: 14px; line-height: 1.6; resize: none; outline: none; }
+    .bar-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+    .doc { background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 14px; overflow: hidden; cursor: pointer; position: relative; }
+    .doc:hover { border-color: var(--wd-accent); }
+    .doc.sel { outline: 2px solid var(--wd-accent); }
+    .doc .th { height: 150px; background: #fff center/cover no-repeat; display: grid; place-items: center; font-size: 36px; color: #888; }
+    .doc .th.txt { background: var(--wd-surface-2); font: 11px/1.35 Georgia, serif; color: var(--wd-muted); padding: 10px; overflow: hidden; place-items: start; text-align: left; white-space: pre-wrap; }
+    .doc .m { padding: 10px 12px; }
+    .doc .m b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .doc .snip { font-size: 12px; color: var(--wd-muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .doc .ck { position: absolute; top: 8px; left: 8px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0,0,0,.55); border: 2px solid #fff; display: none; }
+    .selecting .doc .ck { display: block; }
+    .doc.sel .ck { background: var(--wd-accent); }
+    .selbar { position: sticky; bottom: 10px; margin-top: 14px; background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 14px; padding: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+    .selbar[hidden] { display: none; }
+    .overlay { position: fixed; inset: 0; z-index: 50; background: var(--wd-bg); display: flex; flex-direction: column; }
+    .overlay[hidden] { display: none; }
+    #crop, #cam { z-index: 60; }
+    .otop { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--wd-border); flex-wrap: wrap; }
+    /* crop */
+    #cropWrap { flex: 1; min-height: 0; position: relative; overflow: hidden; display: grid; place-items: center; background: #111; touch-action: none; }
+    #cropCanvas { max-width: 100%; max-height: 100%; display: block; }
+    #cropSvg { position: absolute; pointer-events: none; }
+    .handle { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: rgba(var(--wd-accent-rgb), .35); border: 3px solid var(--wd-accent); cursor: grab; touch-action: none; z-index: 3; }
+    .obot { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--wd-border); flex-wrap: wrap; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 999px; font-size: 13px; background: var(--wd-glass); border: 1px solid var(--wd-border); }
+    .chip.on { background: var(--wd-accent); border-color: var(--wd-accent); color: #fff; }
+    /* doc view */
+    .dv { flex: 1; display: grid; grid-template-columns: 230px 1fr; min-height: 0; }
+    .toc { border-right: 1px solid var(--wd-border); overflow: auto; padding: 8px; }
+    .toc .pg { display: flex; gap: 8px; padding: 6px; border-radius: 10px; cursor: pointer; align-items: center; }
+    .toc .pg:hover { background: var(--wd-glass); }
+    .toc .pg.on { background: var(--wd-glass-strong); }
+    .toc .pg img, .toc .pg .ph { width: 44px; height: 58px; object-fit: cover; border-radius: 4px; background: #fff; flex: none; }
+    .toc .pg .ph { background: var(--wd-surface-2); display: grid; place-items: center; font-size: 18px; }
+    .toc .pg .l { font-size: 12px; color: var(--wd-muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .pane { display: flex; flex-direction: column; min-height: 0; }
+    .pane .ptabs { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--wd-border); align-items: center; flex-wrap: wrap; }
+    #pText { flex: 1; resize: none; border: 0; outline: 0; padding: 18px 22px; font: 16px/1.6 Georgia, serif; background: transparent; color: var(--wd-text); min-height: 0; }
+    #pImgWrap { flex: 1; overflow: auto; display: flex; justify-content: center; padding: 14px; background: #1a1a1a; }
+    #pImgBox { position: relative; height: fit-content; }
+    #pImgBox img { display: block; max-width: 100%; }
+    #pImgBox .wb { position: absolute; border: 1px solid; pointer-events: auto; cursor: help; }
+    .conf-bar { height: 6px; border-radius: 3px; background: var(--wd-surface-2); overflow: hidden; width: 90px; display: inline-block; vertical-align: middle; }
+    .conf-bar div { height: 100%; }
+    #prog { position: fixed; inset: 0; z-index: 70; background: rgba(5,4,3,.75); display: grid; place-items: center; }
+    #prog[hidden] { display: none; }
+    #prog .box { background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 18px; padding: 22px; width: min(380px, 90vw); text-align: center; }
+    dialog { background: var(--wd-surface); color: var(--wd-text); border: 1px solid var(--wd-glass-border); border-radius: 20px; padding: 20px; width: min(560px, calc(100vw - 32px)); box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+    dialog::backdrop { background: rgba(5,4,3,.7); }
+    dialog h2 { font-size: 17px; margin: 0 0 12px; }
+    dialog label.f { display: block; font-size: 12px; color: var(--wd-muted); margin: 12px 0 6px; }
+    .langs { max-height: 46vh; overflow: auto; }
+    .langs .lr { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--wd-border); }
+    .menu { position: fixed; z-index: 95; background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 12px; padding: 4px; min-width: 200px; box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+    .menu button { all: unset; display: block; width: calc(100% - 20px); padding: 8px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+    .menu button:hover { background: var(--wd-glass-strong); }
+    #camV { max-width: 100%; max-height: 100%; }
+    @media (max-width: 760px) {
+      .dv { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      .toc { display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--wd-border); }
+      .toc .pg { flex-direction: column; min-width: 70px; }
+      .toc .pg .l { display: none; }
+      .hide-sm { display: none !important; }
+    }
   </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:1160px">
+  <div class="wd-app">
     <div class="wd-header">
-      <div class="wd-icon" style="background:#0EA5E9;color:#fff">🔤</div>
-      <div>
-        <h1>Text Scanner (OCR)</h1>
-        <div class="wd-sub">Extract Copyable Text from Photos, Screenshots & Documents Offline</div>
-      </div>
+      <div class="wd-icon">🔤</div>
+      <div><h1>Text Scanner</h1><div class="wd-sub" id="sub">Turn photos, scans and PDFs into text you can edit — offline</div></div>
       <div class="wd-spacer"></div>
-      <button class="wd-btn wd-btn-primary" id="btnUploadImage">+ Open Photo / Scan</button>
-      <button class="wd-btn" id="btnCopyText">📋 Copy Text</button>
-      <button class="wd-btn" id="btnDownloadTxt">⬇ Export .txt</button>
+      <button class="wd-btn" id="btnLangs">Languages</button>
     </div>
+    <div class="bar-row">
+      <button class="wd-btn wd-btn-primary" id="newCam">📷 Camera</button>
+      <button class="wd-btn wd-btn-primary" id="newImg">🖼 Images</button>
+      <button class="wd-btn wd-btn-primary" id="newPdf">📄 PDF</button>
+      <div class="wd-spacer"></div>
+      <input class="wd-input" id="q" placeholder="Search all text" style="width:220px">
+      <button class="wd-btn" id="btnSelect">Select</button>
+    </div>
+    <div id="docs" class="docs"></div>
+    <div class="selbar" id="selbar" hidden><span id="selN" class="wd-small"></span><div class="wd-spacer"></div><button class="wd-btn wd-btn-sm" data-s="merge">Merge</button><button class="wd-btn wd-btn-sm" data-s="txt">Export text</button><button class="wd-btn wd-btn-sm wd-btn-danger" data-s="delete">Delete</button><button class="wd-btn wd-btn-sm wd-btn-ghost" data-s="done">Done</button></div>
+  </div>
 
-    <div class="ocr-layout">
-      <!-- Input Image Area -->
-      <div class="image-pane">
-        <div class="wd-row" style="padding:10px 14px;background:var(--wd-surface-2);border-bottom:1px solid var(--wd-border)">
-          <span style="font-weight:700;font-size:13px">Source Document Image</span>
-          <div class="wd-spacer"></div>
-          <button class="wd-btn wd-btn-sm" id="btnPasteClipboard">Paste from Clipboard</button>
-        </div>
-        <div class="image-preview" id="imagePreviewContainer">
-          <div class="wd-empty" style="color:var(--wd-muted)">
-            <div class="wd-empty-icon">📷</div>
-            Drop or paste an image here to extract text.
-          </div>
-        </div>
-      </div>
+  <!-- crop / straighten -->
+  <div class="overlay" id="crop" hidden>
+    <div class="otop"><button class="wd-btn wd-btn-sm" id="cropCancel">Cancel</button><b id="cropTitle" style="flex:1">Adjust the page</b>
+      <button class="wd-btn wd-btn-sm" id="cropAuto">Detect edges</button><button class="wd-btn wd-btn-sm" id="cropFull">Whole image</button><button class="wd-btn wd-btn-sm" id="cropRotL">⟲</button><button class="wd-btn wd-btn-sm" id="cropRotR">⟳</button></div>
+    <div id="cropWrap"><canvas id="cropCanvas"></canvas><svg id="cropSvg"></svg></div>
+    <div class="obot">
+      <label class="wd-small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cropSkip"> Use the whole image for the rest</label>
+      <div class="wd-spacer"></div><button class="wd-btn wd-btn-primary" id="cropNext">Next</button></div>
+  </div>
 
-      <!-- Output Text Area -->
-      <div class="text-pane">
-        <div class="wd-row">
-          <span style="font-weight:700;font-size:13px">Extracted Text Output</span>
+  <!-- recognition options -->
+  <dialog id="dlgOpts">
+    <h2>Recognise text</h2>
+    <label class="f">Languages on the page</label><div class="chips" id="optLangs"></div>
+    <div class="wd-small wd-muted" style="margin-top:6px">More languages: <a href="#" id="optMore">install</a>. Pick every language that appears on the page.</div>
+    <label class="f">Layout</label><div class="chips" id="optLayout"></div>
+    <label class="f">Picture</label>
+    <div class="chips" id="optFilter"></div>
+    <div class="wd-small wd-muted" style="margin-top:6px">“Clean” turns the page black-and-white with shadows removed, which usually reads best.</div>
+    <label class="f" id="optTargetL">Add to</label><select class="wd-select" id="optTarget"></select>
+    <div class="wd-row" style="margin-top:16px"><div class="wd-spacer"></div><button class="wd-btn" id="optCancel">Cancel</button><button class="wd-btn wd-btn-primary" id="optGo">Read text</button></div>
+  </dialog>
+
+  <!-- document view -->
+  <div class="overlay" id="docv" hidden>
+    <div class="otop">
+      <button class="wd-btn wd-btn-sm" id="dvBack">←</button>
+      <input class="wd-input" id="dvTitle" style="flex:1;min-width:140px;font-weight:600">
+      <button class="wd-btn wd-btn-sm" id="dvCopy">Copy all</button>
+      <button class="wd-btn wd-btn-sm" id="dvSpeak">🔊 Read aloud</button>
+      <button class="wd-btn wd-btn-sm" id="dvAdd">＋ Pages</button>
+      <button class="wd-btn wd-btn-sm wd-btn-primary" id="dvExport">Export</button>
+      <button class="wd-btn wd-btn-sm wd-btn-ghost" id="dvMore">⋯</button>
+    </div>
+    <div class="dv">
+      <div class="toc" id="toc"></div>
+      <div class="pane">
+        <div class="ptabs">
+          <div class="wd-tabs" id="pTabs"><button class="wd-tab" data-p="text" aria-selected="true">Text</button><button class="wd-tab" data-p="image" aria-selected="false">Page</button></div>
+          <span class="wd-small wd-muted" id="pInfo"></span>
           <div class="wd-spacer"></div>
-          <span class="wd-small wd-muted" id="wordCount">0 words · 0 chars</span>
+          <button class="wd-btn wd-btn-sm" id="pCopy">Copy page</button>
+          <button class="wd-btn wd-btn-sm" id="pRedo">Read again…</button>
+          <button class="wd-btn wd-btn-sm wd-btn-ghost" id="pMenu">⋯</button>
         </div>
-        <textarea class="extracted-text" id="extractedOutput" placeholder="Recognized text will appear here…"></textarea>
+        <textarea id="pText" spellcheck="true" placeholder="No text was found on this page."></textarea>
+        <div id="pImgWrap" hidden><div id="pImgBox"></div></div>
       </div>
     </div>
   </div>
 
-  <input type="file" id="ocrFileInput" accept="image/*" style="display:none">
+  <!-- camera -->
+  <div class="overlay" id="cam" hidden style="background:#000">
+    <div class="otop" style="border:0"><button class="wd-btn wd-btn-sm" id="camClose">Close</button><div class="wd-spacer"></div><span class="wd-small" id="camN" style="color:#ccc"></span></div>
+    <div style="flex:1;display:grid;place-items:center;min-height:0"><video id="camV" playsinline muted></video></div>
+    <div class="obot" style="justify-content:center;border:0"><button class="wd-btn wd-btn-primary" id="camShot" style="width:72px;height:72px;border-radius:50%;font-size:26px">●</button><button class="wd-btn" id="camDone" hidden>Done</button></div>
+  </div>
 
+  <dialog id="dlgLangs">
+    <h2>Recognition languages</h2>
+    <p class="wd-small wd-muted">English is built in. Others download once (about 1–3 MB each) and then work offline.</p>
+    <input class="wd-input" id="lgQ" placeholder="Find a language" style="margin-bottom:8px">
+    <div class="langs" id="lgList"></div>
+    <div class="wd-row" style="margin-top:12px"><div class="wd-spacer"></div><button class="wd-btn" id="lgClose">Done</button></div>
+  </dialog>
+
+  <dialog id="dlgPdf">
+    <h2>This PDF already has text</h2>
+    <p id="pdfInfo"></p>
+    <div class="wd-row" style="margin-top:14px;gap:8px;flex-wrap:wrap"><div class="wd-spacer"></div><button class="wd-btn" id="pdfCancel">Cancel</button><button class="wd-btn" id="pdfOcr">Read every page again</button><button class="wd-btn wd-btn-primary" id="pdfUse">Use its text (fast)</button></div>
+  </dialog>
+
+  <div id="prog" hidden><div class="box"><b id="progT">Working…</b><div class="wd-progress" style="margin:14px 0 8px"><div id="progB" style="width:0%"></div></div><div class="wd-small wd-muted" id="progS"></div><button class="wd-btn wd-btn-sm" id="progCancel" style="margin-top:10px">Stop</button></div></div>
+
+  <script src="/__webdeck/vendor/pdf.min.js"></script>
+  <script src="/__webdeck/vendor/pdf-lib.min.js"></script>
+  <script src="scan.js"></script>
+  <script src="ocr.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

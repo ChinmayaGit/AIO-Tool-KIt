@@ -172,7 +172,7 @@
     $('convert').disabled = !ready.length || files.some((f) => f.state === 'working');
     $('hint').textContent = target === 'pdf'
       ? 'PDF uses LibreOffice. Markdown and e-books are first turned into HTML with Pandoc.'
-      : 'Converted files are saved to Downloads/WebDeck/Office Converter.';
+      : 'Converted files are saved to Downloads/Toolkit/Document Converter.';
     if (!files.length) {
       $('files').innerHTML = '<div class="wd-empty"><div class="wd-empty-icon">📂</div>Choose one or more documents to convert.</div>';
       return;

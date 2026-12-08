@@ -3,72 +3,172 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Global Radio & Lofi</title>
+  <title>Radio</title>
   <link rel="stylesheet" href="/__webdeck/ui.css">
   <style>
-    .radio-player { background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; margin-bottom: 18px; box-shadow: 0 4px 20px rgba(0,0,0,.2); }
-    .station-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-    .station-card { background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 12px; padding: 14px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: transform .15s ease, border-color .15s ease; }
-    .station-card:hover { transform: translateY(-2px); border-color: var(--wd-primary); }
-    .station-card.active { border-color: var(--wd-accent); background: var(--wd-surface-2); }
-    .station-icon { width: 44px; height: 44px; border-radius: 10px; background: #14B8A6; color: #fff; font-size: 20px; display: grid; place-items: center; flex: none; }
-    .visualizer-canvas { width: 100%; height: 60px; background: var(--wd-surface-2); border-radius: 8px; }
-    .play-btn { width: 48px; height: 48px; border-radius: 50%; background: var(--wd-primary); color: #fff; border: none; font-size: 20px; cursor: pointer; display: grid; place-items: center; }
+    .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .top .wd-tabs { margin-left: auto; }
+    .view { margin-top: 16px; padding-bottom: 120px; }
+    .bar-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .ico { width: 44px; height: 44px; border-radius: 10px; flex: none; display: grid; place-items: center; font-size: 22px; background: var(--wd-surface-2); overflow: hidden; }
+    .ico img { width: 100%; height: 100%; object-fit: cover; }
+    .list { display: flex; flex-direction: column; gap: 6px; }
+    .st { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--wd-border); background: var(--wd-surface); cursor: pointer; }
+    .st:hover { border-color: var(--wd-accent); }
+    .st.playing { border-color: var(--wd-accent); box-shadow: 0 0 0 1px var(--wd-accent) inset; }
+    .st.drag { opacity: .4; }
+    .st.over { border-top: 2px solid var(--wd-accent); }
+    .st .meta { flex: 1; min-width: 0; }
+    .st .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .st .s { font-size: 12px; color: var(--wd-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .st .handle { cursor: grab; color: var(--wd-muted); padding: 0 4px; user-select: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
+    .gt { border-radius: 16px; border: 1px solid var(--wd-border); background: var(--wd-surface); padding: 12px 8px; text-align: center; cursor: pointer; position: relative; }
+    .gt.playing { border-color: var(--wd-accent); box-shadow: 0 0 0 1px var(--wd-accent) inset; }
+    .gt .ico { width: 64px; height: 64px; margin: 0 auto 8px; font-size: 32px; border-radius: 14px; }
+    .gt .t { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .iconbtn { border: 0; background: transparent; color: var(--wd-muted); cursor: pointer; font-size: 16px; padding: 6px; border-radius: 8px; }
+    .iconbtn:hover { background: var(--wd-glass); color: var(--wd-text); }
+    .player { position: fixed; left: 12px; right: 12px; bottom: 12px; max-width: 980px; margin: 0 auto; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; background: var(--wd-surface); border: 1px solid var(--wd-border); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+    .player .meta { flex: 1; min-width: 0; }
+    .player .t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .player .s { font-size: 12px; color: var(--wd-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .play { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--wd-accent); color: #fff; font-size: 18px; cursor: pointer; flex: none; }
+    .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; margin-right: 6px; vertical-align: -2px; }
+    .eq i { width: 3px; background: var(--wd-accent); border-radius: 1px; animation: eq 1s infinite ease-in-out; }
+    .eq i:nth-child(2) { animation-delay: .2s; } .eq i:nth-child(3) { animation-delay: .4s; }
+    @keyframes eq { 0%,100% { height: 3px; } 50% { height: 14px; } }
+    .rec { color: #EF4444 !important; }
+    .stages { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 13px; }
+    .stages div { color: var(--wd-muted); }
+    .stages .on { color: var(--wd-text); font-weight: 600; }
+    .stages .ok { color: #22C55E; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { border: 1px solid var(--wd-border); background: var(--wd-surface); color: var(--wd-text); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 12px; cursor: pointer; }
+    .chip:hover, .chip.on { border-color: var(--wd-accent); }
+    .chip.on { background: var(--wd-accent); color: #fff; }
+    dialog { background: var(--wd-surface); color: var(--wd-text); border: 1px solid var(--wd-border); border-radius: 20px; padding: 18px; width: min(560px, 94vw); }
+    dialog::backdrop { background: rgba(0,0,0,.55); }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .field label { font-size: 12px; color: var(--wd-muted); font-weight: 600; }
+    .empty { padding: 30px; text-align: center; color: var(--wd-muted); }
+    .days { display: flex; gap: 4px; flex-wrap: wrap; }
+    .days label { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; padding: 4px 8px; border: 1px solid var(--wd-border); border-radius: 8px; }
+    .np { font-size: 12px; }
+    .np div { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--wd-border); }
+    .np span:first-child { color: var(--wd-muted); font: 11px var(--wd-mono); flex: none; width: 44px; }
+    @media (max-width: 560px) { .top .wd-tabs { margin-left: 0; overflow-x: auto; max-width: 100%; } .player .vol { display: none; } .hide-sm { display: none; } }
   </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:1100px">
-    <div class="wd-header">
-      <div class="wd-icon" style="background:#14B8A6;color:#fff">📻</div>
-      <div>
-        <h1>Global Radio & Lofi</h1>
-        <div class="wd-sub">Live World Stations · Lofi Chillhop · Ambient · Classical · Audio Visualizer</div>
+  <div class="wd-app">
+    <div class="top">
+      <div class="wd-header" style="margin:0">
+        <div class="wd-icon" style="background:#14B8A6;color:#fff">📻</div>
+        <div><h1>Radio</h1><div class="wd-sub">Paste a station's website, or discover 50,000+ stations</div></div>
       </div>
-      <div class="wd-spacer"></div>
-      <select id="sleepTimerSelect" class="wd-input" style="max-width:160px;font-size:12px">
-        <option value="0">⏱ Sleep Timer: Off</option>
-        <option value="15">15 Minutes</option>
-        <option value="30">30 Minutes</option>
-        <option value="60">1 Hour</option>
-      </select>
+      <div class="wd-tabs" id="tabs">
+        <button class="wd-tab" data-view="library" aria-selected="true">My stations</button>
+        <button class="wd-tab" data-view="discover">Discover</button>
+        <button class="wd-tab" data-view="alarms">Alarms</button>
+        <button class="wd-tab" data-view="songs">Songs</button>
+      </div>
     </div>
 
-    <!-- Active Stream Player Bar -->
-    <div class="radio-player">
-      <div class="wd-row" style="gap:16px">
-        <button class="play-btn" id="btnTogglePlay">▶</button>
-        <div style="flex:1">
-          <div style="font-weight:700;font-size:16px" id="playerTitle">Lofi Chillhop Radio</div>
-          <div class="wd-small wd-muted" id="playerMeta">Relaxing beats for focus, coding and studying · 128 kbps AAC</div>
-        </div>
-        <div class="wd-row" style="gap:8px">
-          <span>🔊</span>
-          <input type="range" id="volSlider" min="0" max="1" step="0.05" value="0.8" style="width:90px">
-        </div>
+    <!-- LIBRARY -->
+    <section class="view" id="v-library">
+      <div class="bar-row">
+        <button class="wd-btn wd-btn-primary" id="btnAdd">＋ Add station</button>
+        <input class="wd-input" id="libFilter" placeholder="Filter" style="max-width:200px">
+        <div class="wd-spacer"></div>
+        <button class="wd-btn wd-btn-sm" id="btnLayout" title="Switch between list and grid">Grid</button>
+        <button class="wd-btn wd-btn-sm" id="btnImport">Import</button>
+        <button class="wd-btn wd-btn-sm" id="btnExport">Export</button>
       </div>
-      <canvas class="visualizer-canvas" id="visCanvas"></canvas>
-    </div>
+      <div id="library"></div>
+    </section>
 
-    <!-- Category Tabs -->
-    <div class="wd-row" style="margin-bottom:14px;gap:8px;flex-wrap:wrap">
-      <div class="wd-tabs">
-        <button class="wd-tab" data-cat="lofi" aria-selected="true">☕ Lofi & Chill</button>
-        <button class="wd-tab" data-cat="classical" aria-selected="false">🎻 Classical</button>
-        <button class="wd-tab" data-cat="jazz" aria-selected="false">🎷 Smooth Jazz</button>
-        <button class="wd-tab" data-cat="ambient" aria-selected="false">🌌 Ambient / Space</button>
-        <button class="wd-tab" data-cat="news" aria-selected="false">🎙️ World News</button>
-        <button class="wd-tab" data-cat="favs" aria-selected="false">★ Favorites</button>
+    <!-- DISCOVER -->
+    <section class="view" id="v-discover" hidden>
+      <form class="bar-row" id="dForm">
+        <select class="wd-select" id="dBy" style="width:auto">
+          <option value="name">Name</option><option value="tag">Genre</option><option value="country">Country</option><option value="language">Language</option>
+        </select>
+        <input class="wd-input" id="dQ" list="dList" placeholder="Search stations…" autocomplete="off" style="flex:1;min-width:160px">
+        <datalist id="dList"></datalist>
+        <button class="wd-btn wd-btn-primary">Search</button>
+        <button class="wd-btn" type="button" id="dNear" title="Popular stations in your country">📍 Near me</button>
+      </form>
+      <div class="chips" id="dTags" style="margin-bottom:12px"></div>
+      <div id="dResults"><div class="empty">Search the Radio Browser directory, a free community list of internet radio stations.</div></div>
+    </section>
+
+    <!-- ALARMS -->
+    <section class="view" id="v-alarms" hidden>
+      <div class="wd-card" style="margin-bottom:14px">
+        <h2 style="margin-bottom:8px">Sleep timer</h2>
+        <div class="chips" id="sleepChips"><button class="chip" data-sleep="0">Off</button><button class="chip" data-sleep="15">15 min</button><button class="chip" data-sleep="30">30 min</button><button class="chip" data-sleep="45">45 min</button><button class="chip" data-sleep="60">1 hour</button><button class="chip" data-sleep="90">90 min</button><button class="chip" data-sleep="end">End of song</button></div>
+        <p class="wd-small wd-muted" id="sleepInfo" style="margin-top:8px">The volume fades out over the last minute.</p>
       </div>
-      <div class="wd-spacer"></div>
-      <input type="text" id="searchInput" class="wd-input" style="max-width:240px" placeholder="Search station or country…">
-    </div>
+      <div class="bar-row"><h2 style="margin:0;flex:1">Wake-up alarms</h2><button class="wd-btn wd-btn-sm wd-btn-primary" id="btnAlarm">＋ New alarm</button></div>
+      <div id="alarms"></div>
+      <p class="wd-small wd-muted" style="margin-top:10px">Alarms play while AIO Tool Kit is open (it can be in the background). A notification is also posted.</p>
+    </section>
 
-    <!-- Station Grid -->
-    <div class="station-grid" id="stationGrid"></div>
+    <!-- SONGS -->
+    <section class="view" id="v-songs" hidden>
+      <div class="bar-row"><h2 style="margin:0;flex:1">Recently heard</h2><button class="wd-btn wd-btn-sm wd-btn-ghost" id="songsClear">Clear</button></div>
+      <div id="songs"></div>
+      <div class="bar-row" style="margin-top:20px"><h2 style="margin:0;flex:1">Recordings</h2><button class="wd-btn wd-btn-sm" id="recFolder">Open folder</button></div>
+      <div id="recs"></div>
+    </section>
   </div>
 
-  <audio id="audioEl" crossorigin="anonymous"></audio>
+  <div class="player" id="player" hidden>
+    <div class="ico" id="pIco">📻</div>
+    <div class="meta"><div class="t" id="pName"></div><div class="s" id="pNow"></div></div>
+    <button class="iconbtn" id="pRec" title="Record">⏺</button>
+    <button class="iconbtn hide-sm" id="pSongs" title="Songs heard">♪</button>
+    <input type="range" class="vol" id="pVol" min="0" max="1" step="0.02" style="width:90px" title="Volume">
+    <button class="play" id="pPlay">▶</button>
+  </div>
+  <audio id="audio" preload="none"></audio>
 
+  <dialog id="dlgAdd">
+    <h2 style="margin-bottom:6px">Add a station</h2>
+    <p class="wd-small wd-muted" style="margin-bottom:10px">Paste the station's website. The stream is found for you. A direct stream link (.mp3, .aac, .m3u8, .pls, .m3u) works too.</p>
+    <form id="addForm" class="bar-row" style="margin:0"><input class="wd-input" id="aUrl" placeholder="https://www.example-radio.com" style="flex:1"><button class="wd-btn wd-btn-primary" id="aGo">Find stream</button></form>
+    <div class="stages" id="aStages"></div>
+    <div id="aResult" style="margin-top:12px"></div>
+    <div class="wd-row" style="margin-top:12px"><button class="wd-btn wd-btn-sm wd-btn-ghost" id="aManual">Enter details by hand</button><div class="wd-spacer"></div><button class="wd-btn" id="aClose">Close</button></div>
+  </dialog>
+
+  <dialog id="dlgEdit">
+    <h2 style="margin-bottom:12px" id="eTitle">Edit station</h2>
+    <div class="field"><label for="eName">Name</label><input class="wd-input" id="eName"></div>
+    <div class="field"><label for="eUrl">Stream URL</label><input class="wd-input" id="eUrl"></div>
+    <div class="field"><label for="eHome">Website</label><input class="wd-input" id="eHome"></div>
+    <div class="wd-row" style="gap:10px"><div class="field" style="flex:1"><label for="eIcon">Logo URL or emoji</label><input class="wd-input" id="eIcon"></div><div class="field" style="flex:1"><label for="eTags">Genres</label><input class="wd-input" id="eTags" placeholder="jazz, news"></div></div>
+    <div class="wd-row" style="margin-top:8px"><button class="wd-btn wd-btn-sm" id="eTest">Test stream</button><span class="wd-small wd-muted" id="eTestOut"></span><div class="wd-spacer"></div><button class="wd-btn" id="eCancel">Cancel</button><button class="wd-btn wd-btn-primary" id="eSave">Save</button></div>
+  </dialog>
+
+  <dialog id="dlgAlarm">
+    <h2 style="margin-bottom:12px">Alarm</h2>
+    <div class="wd-row" style="gap:10px"><div class="field"><label for="alTime">Time</label><input class="wd-input" type="time" id="alTime" value="07:00"></div>
+      <div class="field" style="flex:1"><label for="alStation">Station</label><select class="wd-select" id="alStation"></select></div></div>
+    <div class="field"><label>Repeat</label><div class="days" id="alDays"></div></div>
+    <div class="field"><label for="alVol">Volume <span id="alVolV"></span></label><input type="range" id="alVol" min="0.1" max="1" step="0.05" value="0.6"></div>
+    <label class="wd-row wd-small" style="margin-bottom:8px"><input type="checkbox" id="alRamp" checked> Start quietly and get louder over 1 minute</label>
+    <div class="wd-row" style="margin-top:8px"><div class="wd-spacer"></div><button class="wd-btn" id="alCancel">Cancel</button><button class="wd-btn wd-btn-primary" id="alSave">Save</button></div>
+  </dialog>
+
+  <dialog id="dlgMenu">
+    <h2 style="margin-bottom:10px" id="mTitle"></h2>
+    <div class="list" id="mItems"></div>
+  </dialog>
+
+  <script src="/__webdeck/vendor/hls.min.js"></script>
+  <script src="resolver.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

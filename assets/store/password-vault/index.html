@@ -77,6 +77,20 @@
     .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
     .strength { height: 4px; border-radius: 2px; background: var(--wd-surface-2); margin-top: 4px; overflow: hidden; }
     .strength i { display: block; height: 100%; width: 0; transition: width .2s, background .2s; }
+    .val.totp { font-size: 22px; font-weight: 700; letter-spacing: .06em; display: flex; align-items: center; gap: 10px; }
+    .ring { --p: 1; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 10px var(--wd-mono); font-style: normal; letter-spacing: 0;
+      background: radial-gradient(closest-side, var(--wd-surface) 74%, transparent 76%), conic-gradient(var(--pv) calc(var(--p) * 100%), var(--wd-surface-2) 0); }
+    .genout { font: 600 18px/1.4 var(--wd-mono); word-break: break-all; padding: 14px; border-radius: 12px; background: var(--wd-surface-2); min-height: 56px; }
+    .gopts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 4px; }
+    .gopts .check { color: var(--wd-text); }
+    .hsect { border: 1px solid var(--wd-border); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+    .hsect summary { display: flex; gap: 10px; align-items: center; cursor: pointer; list-style: none; }
+    .hsect summary::-webkit-details-marker { display: none; }
+    .hsect .row { margin-bottom: 6px; }
+    .score { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .score b { font-size: 42px; line-height: 1; color: var(--pv); }
+    .opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--wd-border); border-radius: 10px; cursor: pointer; }
+    .opt input { margin-top: 4px; }
     .pick { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 
     @media (max-width: 720px) {
@@ -129,12 +143,15 @@
 
   <!-- Unlocked -->
   <section id="main" hidden>
-    <div class="wd-app" style="max-width:1100px">
+    <div class="wd-app">
       <div class="top">
         <div class="wd-icon">🔐</div>
         <h1 class="hide-sm">Vault</h1>
         <input class="wd-input search" id="search" type="search" placeholder="Search vault…" autocomplete="off">
+        <select class="wd-select" id="folderSel" style="width:auto;max-width:180px" aria-label="Folder" hidden></select>
         <button class="wd-btn wd-btn-primary" id="addBtn">+ Add</button>
+        <button class="wd-btn" id="genBtn" title="Password generator">🎲</button>
+        <button class="wd-btn" id="healthBtn" title="Vault health">🩺</button>
         <button class="wd-btn" id="settingsBtn" title="Settings">⚙</button>
         <button class="wd-btn" id="lockNow" title="Lock now">🔒</button>
       </div>
@@ -149,6 +166,8 @@
   <div id="modal" class="modal" hidden><div class="sheet" id="sheet"></div></div>
 
   <script src="/__webdeck/sdk.js"></script>
+  <script src="words.js"></script>
+  <script src="vaultkit.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

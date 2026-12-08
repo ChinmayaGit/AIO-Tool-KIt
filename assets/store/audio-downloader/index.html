@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audio Downloader</title>
+  <link rel="stylesheet" href="/__webdeck/ui.css">
+  <style>
+    .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .top .wd-tabs { margin-left: auto; }
+    .view { margin-top: 16px; }
+    .searchbar { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+    .sec-h { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; }
+    .sec-h h2 { margin: 0; font-size: 16px; }
+    .rows { display: flex; flex-direction: column; gap: 2px; }
+    .row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; }
+    .row:hover { background: var(--wd-glass); }
+    .row img, .row .ph { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex: none; background: var(--wd-surface-2); }
+    .row .meta { flex: 1; min-width: 0; }
+    .row .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row .s { font-size: 12px; color: var(--wd-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row .d { font: 12px var(--wd-mono); color: var(--wd-muted); }
+    .row .n { width: 24px; text-align: right; font: 12px var(--wd-mono); color: var(--wd-muted); flex: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+    .tile { cursor: pointer; border-radius: 14px; padding: 8px; }
+    .tile:hover { background: var(--wd-glass); }
+    .tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--wd-surface-2); display: block; }
+    .tile.artist img { border-radius: 50%; }
+    .tile .t { font-weight: 600; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile .s { font-size: 12px; color: var(--wd-muted); }
+    .hero { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+    .hero img { width: 170px; height: 170px; border-radius: 14px; object-fit: cover; background: var(--wd-surface-2); }
+    .hero h2 { font-size: 24px; margin: 2px 0; }
+    .q .bar { height: 5px; border-radius: 3px; background: var(--wd-surface-2); overflow: hidden; margin-top: 5px; }
+    .q .bar i { display: block; height: 100%; background: var(--wd-accent); width: 0; transition: width .3s; }
+    .q .step { font-size: 12px; color: var(--wd-muted); }
+    .chip-on { background: var(--wd-accent) !important; color: #fff !important; }
+    dialog { background: var(--wd-surface); color: var(--wd-text); border: 1px solid var(--wd-border); border-radius: 20px; padding: 18px; width: min(560px, 94vw); }
+    dialog::backdrop { background: rgba(0,0,0,.55); }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .field label { font-size: 12px; color: var(--wd-muted); font-weight: 600; }
+    .empty { padding: 30px; text-align: center; color: var(--wd-muted); }
+    .setup-tool { display: flex; align-items: center; gap: 10px; }
+    .setup-tool + .setup-tool { margin-top: 10px; }
+    @media (max-width: 560px) { .wd-app { position: relative; } #btnSettings { position: absolute; top: 14px; right: 14px; } .hero img { width: 120px; height: 120px; } .top .wd-tabs { margin-left: 0; } }
+    .count { font: 600 11px var(--wd-mono); background: var(--wd-accent); color: #fff; border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wd-app">
+    <div class="top">
+      <div class="wd-header" style="margin:0">
+        <div class="wd-icon" style="background:#14B8A6;color:#fff">🎧</div>
+        <div><h1>Audio Downloader</h1><div class="wd-sub">Songs, albums and playlists with tags, cover art and lyrics</div></div>
+      </div>
+      <div class="wd-tabs" id="tabs">
+        <button class="wd-tab" data-view="search" aria-selected="true">Search</button>
+        <button class="wd-tab" data-view="link">Link &amp; import</button>
+        <button class="wd-tab" data-view="queue">Queue <span class="count" id="qCount" hidden>0</span></button>
+        <button class="wd-tab" data-view="library">Library</button>
+      </div>
+      <button class="wd-btn wd-btn-ghost" id="btnSettings" title="Settings" style="font-size:18px">⚙︎</button>
+    </div>
+
+    <div class="wd-card" id="setup" hidden style="margin-top:14px">
+      <h2 style="margin-bottom:6px">One-time setup</h2>
+      <p class="wd-muted" style="margin-bottom:14px">Audio Downloader uses yt-dlp to fetch audio and FFmpeg to tag it. AIO Tool Kit downloads them from their official releases.</p>
+      <div id="setupTools"></div>
+    </div>
+    <div class="wd-card" id="remote" hidden style="margin-top:14px">
+      <h2 style="margin-bottom:6px">Downloads run on another device</h2>
+      <p class="wd-muted" style="margin-bottom:10px">yt-dlp can't run on this device. Songs you add are sent to a paired computer or Android phone running Audio Downloader, and the tagged files come back here.</p>
+      <div id="remotePeers"></div>
+    </div>
+
+    <!-- SEARCH -->
+    <section class="view" id="v-search">
+      <form class="searchbar" id="searchForm">
+        <input class="wd-input" id="q" placeholder="Search songs, albums or artists…" autocomplete="off">
+        <button class="wd-btn wd-btn-primary">Search</button>
+      </form>
+      <div id="results"><div class="empty">Search the music catalog, then download single songs, whole albums or an artist's discography.<br>Tags, cover art and lyrics are added for you.</div></div>
+    </section>
+
+    <!-- LINK -->
+    <section class="view" id="v-link" hidden>
+      <div class="wd-card">
+        <h2 style="margin-bottom:6px">Paste a link</h2>
+        <p class="wd-small wd-muted" style="margin-bottom:10px">YouTube, YouTube Music, SoundCloud, Bandcamp and 1,000+ sites. Album and playlist links from Apple Music, Deezer and Spotify are matched song by song.</p>
+        <form class="searchbar" id="linkForm">
+          <input class="wd-input" id="link" type="url" placeholder="https://…" autocomplete="off">
+          <button class="wd-btn wd-btn-primary" id="linkGo">Read link</button>
+        </form>
+      </div>
+      <div class="wd-card" style="margin-top:14px">
+        <h2 style="margin-bottom:6px">Import a list</h2>
+        <p class="wd-small wd-muted" style="margin-bottom:10px">A CSV (title, artist, album columns), an M3U/M3U8 playlist, or a text file with one "Artist - Title" per line.</p>
+        <button class="wd-btn" id="btnImport">Choose file…</button>
+      </div>
+      <div id="linkResult" style="margin-top:14px"></div>
+    </section>
+
+    <!-- QUEUE -->
+    <section class="view" id="v-queue" hidden>
+      <div class="wd-row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
+        <span class="wd-muted wd-small" id="qSummary"></span><div class="wd-spacer"></div>
+        <button class="wd-btn wd-btn-sm" id="qRetry">Retry failed</button>
+        <button class="wd-btn wd-btn-sm wd-btn-ghost" id="qClear">Clear finished</button>
+      </div>
+      <div class="rows" id="queue"></div>
+    </section>
+
+    <!-- LIBRARY -->
+    <section class="view" id="v-library" hidden>
+      <div class="wd-row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
+        <input class="wd-input" id="libSearch" placeholder="Filter your downloads" style="max-width:260px">
+        <select class="wd-select" id="libGroup" style="width:auto"><option value="album">By album</option><option value="artist">By artist</option><option value="recent">Recently added</option></select>
+        <div class="wd-spacer"></div>
+        <button class="wd-btn wd-btn-sm" id="libDupes">Find duplicates</button>
+        <button class="wd-btn wd-btn-sm" id="libM3u">Export M3U8</button>
+        <button class="wd-btn wd-btn-sm" id="libFolder">Open folder</button>
+      </div>
+      <div id="library"></div>
+    </section>
+
+    <p class="wd-small wd-muted" style="margin-top:28px">Only download music you have the right to download. Catalog data from Apple's iTunes Search API; lyrics from LRCLIB.</p>
+  </div>
+
+  <dialog id="dlgSettings">
+    <h2 style="margin-bottom:12px">Settings</h2>
+    <div class="field"><label for="sFormat">Format</label><select class="wd-select" id="sFormat">
+      <option value="mp3">MP3 (plays everywhere)</option><option value="m4a">M4A / AAC</option><option value="opus">Opus (smallest)</option><option value="flac">FLAC (no further loss)</option></select></div>
+    <div class="field"><label for="sQuality">Quality</label><select class="wd-select" id="sQuality">
+      <option value="0">Best available (VBR)</option><option value="320K">320 kbps</option><option value="256K">256 kbps</option><option value="192K">192 kbps</option><option value="128K">128 kbps</option></select></div>
+    <div class="field"><label for="sFolders">Folders</label><select class="wd-select" id="sFolders">
+      <option value="artist-album">Artist / Album / 01 - Title</option><option value="album">Album / 01 - Title</option><option value="flat">Artist - Title (one folder)</option></select></div>
+    <div class="field"><label for="sLyrics">Lyrics</label><select class="wd-select" id="sLyrics">
+      <option value="lrc">Save synced lyrics (.lrc) and embed text</option><option value="embed">Embed text only</option><option value="off">Don't add lyrics</option></select></div>
+    <div class="field"><label for="sCountry">Catalog country</label><select class="wd-select" id="sCountry">
+      <option value="us">United States</option><option value="gb">United Kingdom</option><option value="in">India</option><option value="ca">Canada</option><option value="au">Australia</option><option value="de">Germany</option><option value="fr">France</option><option value="jp">Japan</option><option value="br">Brazil</option><option value="mx">Mexico</option><option value="es">Spain</option><option value="kr">South Korea</option></select></div>
+    <div class="field"><label for="sConc">Songs at the same time</label><select class="wd-select" id="sConc"><option>1</option><option>2</option><option>3</option></select></div>
+    <label class="wd-row wd-small" style="margin-bottom:8px"><input type="checkbox" id="sCover"> Embed cover art</label>
+    <label class="wd-row wd-small" style="margin-bottom:8px"><input type="checkbox" id="sSkipDupes"> Skip songs already in the library</label>
+    <label class="wd-row wd-small" style="margin-bottom:8px"><input type="checkbox" id="sRemote"> Accept songs from paired devices and send the files back</label>
+    <div class="wd-row" style="justify-content:flex-end;margin-top:12px"><button class="wd-btn wd-btn-primary" id="sDone">Done</button></div>
+  </dialog>
+
+  <dialog id="dlgMatch">
+    <h2 style="margin-bottom:4px">Choose the right recording</h2>
+    <p class="wd-small wd-muted" id="mFor" style="margin-bottom:10px"></p>
+    <div class="rows" id="mList"></div>
+    <div class="wd-row" style="justify-content:flex-end;margin-top:12px"><button class="wd-btn" id="mCancel">Cancel</button></div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

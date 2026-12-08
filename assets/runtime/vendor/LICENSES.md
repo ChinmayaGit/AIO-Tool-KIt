@@ -8,3 +8,9 @@
 | qrcode.js | qrcode-generator (kazuhikoarase) | 1.4.4 | MIT |
 | beautify*.min.js | js-beautify | 1.15.1 | MIT |
 | epub.min.js | epub.js (futurepress) | 0.3.93 | BSD-2-Clause |
+| mathjax-tex-svg.js | MathJax (tex-svg-full component, includes mhchem) | 3.2.2 | Apache-2.0 |
+| tesseract/tesseract.min.js, tesseract/worker.min.js | tesseract.js (naptha) | 5.1.1 (worker patched: `initialize` names in-memory languages by `code`, not `data`) | Apache-2.0 |
+| tesseract/tesseract-core-*.wasm.js | tesseract.js-core (Tesseract OCR compiled to WebAssembly) | 5.1.1 | Apache-2.0 |
+| tesseract/eng.traineddata.gz | Tesseract English model (tesseract-ocr/tessdata_fast) | 4.1 | Apache-2.0 |
+| hls.min.js | hls.js (video-dev) | 1.6.15 | Apache-2.0 |
+| mpegts.min.js | mpegts.js (xqq) | 1.8.0 | Apache-2.0 |

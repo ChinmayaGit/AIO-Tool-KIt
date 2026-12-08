@@ -18,6 +18,7 @@ import 'job_scheduler.dart';
 import 'keep_alive.dart';
 import 'cloud_service.dart';
 import 'link_service.dart';
+import 'localsend_service.dart';
 import 'manifest.dart';
 import 'notification_service.dart';
 import 'settings_service.dart';
@@ -56,6 +57,9 @@ class RuntimeHost {
   /// Device Link (LAN pairing, files, messages, clipboard); null when unavailable.
   LinkService? link;
   CloudService? cloud;
+
+  /// shareAnything: LocalSend-compatible sending and receiving; null when unavailable.
+  LocalSendService? share;
 
   /// Hooks into the Flutter UI; replaced by the app at startup.
   ConfirmPrompt confirm = (_, _) async => false;
@@ -154,10 +158,14 @@ class RuntimeHost {
         }
         // Shared open-source libraries (pdf-lib, PDF.js, JSZip, …) so apps work offline
         // without each bundling its own copy. See assets/runtime/vendor/LICENSES.md.
-        final vendor = RegExp(r'^__webdeck/vendor/([a-z0-9][a-z0-9._-]*\.js)$').firstMatch(path);
+        // tesseract/ holds the OCR engine (its WASM is embedded in .js) and gzipped language data.
+        final vendor =
+            RegExp(r'^__webdeck/vendor/((?:tesseract/)?[a-z0-9][a-z0-9._-]*\.(js|gz))$').firstMatch(path);
         if (request.method == 'GET' && vendor != null) {
           try {
-            return await _asset('assets/runtime/vendor/${vendor.group(1)}', 'application/javascript; charset=utf-8',
+            return await _asset(
+                'assets/runtime/vendor/${vendor.group(1)}',
+                vendor.group(2) == 'gz' ? 'application/octet-stream' : 'application/javascript; charset=utf-8',
                 cache: true);
           } catch (_) {
             throw const RuntimeError('not_found', 'Unknown library', 404);
@@ -165,6 +173,14 @@ class RuntimeHost {
         }
 
         _checkSameOrigin(request);
+
+        // Media proxy for players (live TV, radio): streams a remote URL through the host so
+        // hls.js can read servers without CORS, and so streams that need a Referer or
+        // User-Agent play. Same rules as net.fetch.
+        if ((request.method == 'GET' || request.method == 'HEAD') && path == '__webdeck/proxy') {
+          _require(manifest, RuntimePermission.net);
+          return await _proxy(request, allowLocal: manifest.has(RuntimePermission.localnet));
+        }
 
         if (request.method == 'GET' && path.startsWith('__webdeck/picked/')) {
           return await _servePicked(app, request);
@@ -306,7 +322,7 @@ class RuntimeHost {
       case 'net.download':
         _require(manifest, RuntimePermission.net);
         _require(manifest, RuntimePermission.files);
-        return _startDownload(app, params);
+        return _startDownload(app, params, allowLocal: manifest.has(RuntimePermission.localnet));
       case 'downloads.get':
         final d = _downloads[str('id')];
         if (d == null || d.appId != app.id) throw const RuntimeError('not_found', 'Unknown download', 404);
@@ -314,6 +330,8 @@ class RuntimeHost {
       case 'downloads.cancel':
         final d = _downloads[str('id')];
         if (d == null || d.appId != app.id) throw const RuntimeError('not_found', 'Unknown download', 404);
+        // keep: stop an endless download (a live radio recording) and keep what was received.
+        d.keep = params['keep'] == true;
         d.cancelled = true;
         return true;
 
@@ -409,6 +427,21 @@ class RuntimeHost {
         final path = await _allowedPath(app, str('path'), manifest);
         await _openPath(path, reveal: method == 'files.reveal');
         return true;
+      case 'files.remove':
+        _require(manifest, RuntimePermission.files);
+        final target = p.normalize(p.absolute(str('path')));
+        final root = p.normalize((await downloadsDir(app)).path);
+        // Only files the app created in its own folder can be deleted.
+        if (!p.isWithin(root, target)) throw const RuntimeError('forbidden', 'Only files in this app\'s folder can be removed', 403);
+        if (await File(target).exists()) {
+          await File(target).delete();
+          return true;
+        }
+        if (await Directory(target).exists() && params['recursive'] == true) {
+          await Directory(target).delete(recursive: true);
+          return true;
+        }
+        return false;
       case 'files.openFolder':
         _require(manifest, RuntimePermission.files);
         await _openPath((await downloadsDir(app)).path);
@@ -488,7 +521,10 @@ class RuntimeHost {
         var cwd = (await downloadsDir(app)).path;
         final subdir = params['subdir'];
         if (subdir is String && subdir.trim().isNotEmpty) {
-          cwd = p.join(cwd, _safeFileName(subdir));
+          // Nested folders are allowed; each segment is sanitized so the app can't escape its folder.
+          final segments = subdir.replaceAll('\\', '/').split('/').where((s) => s.trim().isNotEmpty).map(_safeFileName);
+          cwd = p.joinAll([cwd, ...segments]);
+          await Directory(cwd).create(recursive: true);
         }
         final task = await tools.run(
           appId: app.id,
@@ -513,6 +549,11 @@ class RuntimeHost {
       case String m when m.startsWith('cloud.'):
         _require(manifest, RuntimePermission.link);
         return _cloudCall(app, m, params);
+
+      // ---- shareAnything (LocalSend protocol)
+      case String m when m.startsWith('share.'):
+        _require(manifest, RuntimePermission.link);
+        return _shareCall(app, manifest, m, params);
 
       // ---- Device Link
       case String m when m.startsWith('link.'):
@@ -627,7 +668,7 @@ class RuntimeHost {
 
   Future<Object?> _cloudCall(InstalledApp app, String method, Map<String, dynamic> params) async {
     final c = cloud;
-    if (c == null) throw const RuntimeError('unsupported', 'Toolkit Cloud is not available');
+    if (c == null) throw const RuntimeError('unsupported', 'AIO Tool Kit Cloud is not available');
     String str(String k) {
       final v = params[k];
       if (v is! String || v.isEmpty) throw RuntimeError('bad_request', '"$k" is required');
@@ -672,6 +713,89 @@ class RuntimeHost {
     throw RuntimeError('not_found', 'Unknown method "$method"', 404);
   }
 
+  // ------------------------------------------------------------ shareAnything
+
+  Future<Object?> _shareCall(InstalledApp app, WebDeckManifest manifest, String method, Map<String, dynamic> params) async {
+    final s = share;
+    if (s == null) throw const RuntimeError('unsupported', 'shareAnything is not available on this platform');
+    String str(String k) {
+      final v = params[k];
+      if (v is! String || v.isEmpty) throw RuntimeError('bad_request', '"$k" is required');
+      return v;
+    }
+
+    try {
+      switch (method) {
+        case 'share.status':
+          return {...s.status(), 'addresses': link == null ? <String>[] : await link!.localAddresses()};
+        case 'share.enable':
+          final on = params['enabled'] == true;
+          if (on && !s.enabled) {
+            final ok = await confirm(
+              'Turn on shareAnything?',
+              '"${app.name}" wants to make this device visible to LocalSend and shareAnything devices on this network.\n\n'
+                  'Nobody can send you anything until you accept it, unless you turn on auto-accept.',
+            );
+            if (!ok) throw const RuntimeError('cancelled', 'shareAnything stays off');
+          }
+          await s.setEnabled(on);
+          return s.status();
+        case 'share.configure':
+          await s.configure(
+            alias: params['alias'] as String?,
+            autoAccept: params['autoAccept'] as String?,
+            pin: params['pin'] as String?,
+            favorite: params['favorite'] as String?,
+            favoriteOn: params['favoriteOn'] as bool?,
+          );
+          return s.status();
+        case 'share.devices':
+          return s.devices.map((d) => {...d.toJson(), 'favorite': s.favorites.contains(d.fingerprint)}).toList();
+        case 'share.refresh':
+          await s.refresh();
+          return true;
+        case 'share.scan':
+          if (!s.running) throw const RuntimeError('share_off', 'Turn on shareAnything first');
+          return await s.scan();
+        case 'share.addDevice':
+          if (!s.running) throw const RuntimeError('share_off', 'Turn on shareAnything first');
+          var host = str('address').trim();
+          int? portNum = (params['port'] as num?)?.toInt();
+          final m = RegExp(r'^\[?([^\]]+?)\]?(?::(\d+))?$').firstMatch(host);
+          if (m != null && host.split(':').length == 2) {
+            host = m.group(1)!;
+            portNum ??= int.tryParse(m.group(2) ?? '');
+          }
+          final d = await s.probe(host, atPort: portNum);
+          if (d == null) throw const RuntimeError('not_found', 'No LocalSend or shareAnything device answered at that address', 404);
+          return d.toJson();
+        case 'share.send':
+          final paths = <String>[];
+          for (final raw in (params['paths'] as List?) ?? const []) {
+            paths.add(await _allowedPath(app, raw.toString(), manifest));
+          }
+          final names = (params['names'] as List?)?.map((e) => e.toString()).toList();
+          final text = params['text'] as String?;
+          final t = await s.sendFiles(str('device'), paths, text: text, pin: params['pin'] as String?, names: names);
+          return t.toJson();
+        case 'share.transfers':
+          return s.transfers.map((t) => t.toJson()).toList();
+        case 'share.respond':
+          s.respond(str('id'), params['accept'] == true);
+          return true;
+        case 'share.cancel':
+          s.cancel(str('id'));
+          return true;
+        case 'share.clear':
+          s.clearFinished();
+          return true;
+      }
+    } on LsError catch (e) {
+      throw RuntimeError(e.code, e.message, 409);
+    }
+    throw RuntimeError('not_found', 'Unknown method "$method"', 404);
+  }
+
   // ------------------------------------------------------------ device link
 
   Future<Object?> _linkCall(InstalledApp app, WebDeckManifest manifest, String method, Map<String, dynamic> params) async {
@@ -701,7 +825,7 @@ class RuntimeHost {
           if (on && !l.enabled) {
             final ok = await confirm(
               'Turn on Device Link?',
-              '"${app.name}" wants to turn on Device Link.\n\nWebDeck will become visible to other Toolkit devices on this '
+              '"${app.name}" wants to turn on Device Link.\n\nAIO Tool Kit will become visible to other AIO Tool Kit devices on this '
                   'network. Only devices you pair with a code can send you files, messages or clipboard text.',
             );
             if (!ok) throw const RuntimeError('cancelled', 'Device Link stays off');
@@ -788,6 +912,54 @@ class RuntimeHost {
         h == '::' ||
         h.startsWith('169.254.') ||
         h.startsWith('fe80:');
+  }
+
+  /// `GET /__webdeck/proxy?url=…[&ua=…][&ref=…]`: streams the response back (with Range).
+  Future<Response> _proxy(Request request, {required bool allowLocal}) async {
+    // Only the app's own page may use it, not other websites open in a browser.
+    if (request.headers['sec-fetch-site'] == 'cross-site') {
+      throw const RuntimeError('forbidden', 'Cross-site requests are not allowed', 403);
+    }
+    final q = request.url.queryParameters;
+    final url = q['url'] ?? '';
+    if (!_isWebUrl(url)) throw const RuntimeError('bad_request', '"url" must be an http(s) URL');
+    final uri = Uri.parse(url);
+    if (isBlockedHost(uri.host) && !allowLocal) {
+      throw const RuntimeError('forbidden', 'Fetching local addresses needs the "localnet" permission', 403);
+    }
+    final req = http.Request(request.method, uri)
+      ..followRedirects = true
+      ..maxRedirects = 8;
+    final ua = q['ua'];
+    req.headers['User-Agent'] = ua != null && ua.isNotEmpty ? ua : _defaultUserAgent;
+    final ref = q['ref'];
+    if (ref != null && ref.isNotEmpty) req.headers['Referer'] = ref;
+    final range = request.headers['range'];
+    if (range != null) req.headers['Range'] = range;
+    final http.StreamedResponse res;
+    try {
+      res = await _http.send(req).timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw const RuntimeError('timeout', 'The stream did not answer', 504);
+    } on Exception catch (e) {
+      throw RuntimeError('network', 'Request failed: $e', 502);
+    }
+    final headers = <String, String>{'Cache-Control': 'no-store'};
+    for (final k in ['content-type', 'content-range', 'accept-ranges']) {
+      final v = res.headers[k];
+      if (v != null) headers[k] = v;
+    }
+    // Players resolve relative segment links against the address after redirects.
+    final Object raw = res;
+    headers['x-final-url'] = raw is http.BaseResponseWithUrl ? raw.url.toString() : url;
+    // A decompressed body no longer matches the upstream length.
+    final len = res.headers['content-length'];
+    if (len != null && res.headers['content-encoding'] == null) headers['content-length'] = len;
+    if (request.method == 'HEAD') {
+      unawaited(res.stream.drain<void>().catchError((_) {}));
+      return Response(res.statusCode, headers: headers);
+    }
+    return Response(res.statusCode, body: res.stream, headers: headers, context: {'shelf.io.buffer_output': false});
   }
 
   Future<Map<String, dynamic>> _fetch(Map<String, dynamic> params, {bool allowLocal = false}) async {
@@ -958,11 +1130,13 @@ class RuntimeHost {
   // ---- streamed downloads (books, music, …) straight to disk.
   final Map<String, _Download> _downloads = {};
 
-  Future<Map<String, dynamic>> _startDownload(InstalledApp app, Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> _startDownload(InstalledApp app, Map<String, dynamic> params, {bool allowLocal = false}) async {
     final url = params['url'];
     if (url is! String || !_isWebUrl(url)) throw const RuntimeError('bad_request', '"url" must be an http(s) URL');
     final uri = Uri.parse(url);
-    if (isBlockedHost(uri.host)) throw const RuntimeError('forbidden', 'Downloading from local addresses is not allowed', 403);
+    if (isBlockedHost(uri.host) && !allowLocal) {
+      throw const RuntimeError('forbidden', 'Downloading from local addresses needs the "localnet" permission', 403);
+    }
     var dir = await downloadsDir(app);
     final sub = params['subdir'] as String?;
     if (sub != null && sub.trim().isNotEmpty) {
@@ -984,13 +1158,24 @@ class RuntimeHost {
       final part = File('${target.path}.part');
       try {
         final req = http.Request('GET', uri)..headers['User-Agent'] = _defaultUserAgent;
+        // Optional request headers (e.g. Basic auth for a private OPDS catalog).
+        final extra = params['headers'];
+        if (extra is Map) {
+          extra.forEach((k, v) {
+            final key = k.toString();
+            if (v is String && !const {'host', 'content-length', 'connection'}.contains(key.toLowerCase())) req.headers[key] = v;
+          });
+        }
         final res = await _http.send(req).timeout(const Duration(seconds: 60));
         if (res.statusCode != 200) throw RuntimeError('http', 'Server returned HTTP ${res.statusCode}', 502);
         d.total = res.contentLength;
         final sink = part.openWrite();
         try {
           await for (final chunk in res.stream) {
-            if (d.cancelled) throw const RuntimeError('cancelled', 'Cancelled');
+            if (d.cancelled) {
+              if (d.keep) break;
+              throw const RuntimeError('cancelled', 'Cancelled');
+            }
             sink.add(chunk);
             d.received += chunk.length;
           }
@@ -1146,7 +1331,7 @@ class RuntimeHost {
     final ok = await confirm(
       'Install ${spec.name}?',
       '"${app.name}" needs ${spec.name}.\n\n${spec.description}\n\n'
-          'Toolkit will download it from its official release page (${spec.homepage}) '
+          'AIO Tool Kit will download it from its official release page (${spec.homepage}) '
           'into its own tools folder. You can remove it later in Settings → Tools.',
     );
     if (!ok) throw const RuntimeError('cancelled', 'Installation was cancelled');
@@ -1169,6 +1354,7 @@ class _Download {
   String status = 'running';
   String? error;
   bool cancelled = false;
+  bool keep = false;
 
   _Download(this.id, this.appId, this.url, this.path);
 

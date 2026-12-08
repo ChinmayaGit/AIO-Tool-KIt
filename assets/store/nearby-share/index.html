@@ -3,17 +3,171 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nearby Share</title>
+  <title>shareAnything</title>
   <link rel="stylesheet" href="/__webdeck/ui.css">
-  <style>.dev{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.dev button{width:100%;padding:16px;border-radius:12px;background:var(--wd-surface);border:1px solid var(--wd-border);color:var(--wd-text);cursor:pointer;font:inherit;text-align:center}.dev button:hover{border-color:var(--wd-accent)}.dev .ic{font-size:30px;display:block}.dev .off{opacity:.5}</style>
+  <style>
+    .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .top .wd-tabs { margin-left: auto; }
+    .view { margin-top: 16px; }
+    .hero { text-align: center; padding: 26px 14px 18px; }
+    .radar { width: 132px; height: 132px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center; font-size: 54px; background: var(--wd-surface-2); position: relative; }
+    .radar.on::before, .radar.on::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--wd-accent); opacity: 0; animation: ping 2.6s infinite; }
+    .radar.on::after { animation-delay: 1.3s; }
+    @keyframes ping { from { transform: scale(.85); opacity: .7; } to { transform: scale(1.45); opacity: 0; } }
+    .alias { font-size: 24px; font-weight: 700; }
+    .fp { font: 12px var(--wd-mono); color: var(--wd-muted); }
+    .seg { display: inline-flex; border: 1px solid var(--wd-border); border-radius: 999px; overflow: hidden; }
+    .seg button { border: 0; background: transparent; color: var(--wd-text); padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+    .seg button[aria-pressed=true] { background: var(--wd-accent); color: #fff; }
+    .pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .pick button { padding: 14px 6px; border-radius: 14px; border: 1px solid var(--wd-border); background: var(--wd-surface); color: var(--wd-text); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .pick button:hover { border-color: var(--wd-accent); }
+    .pick .ic { font-size: 24px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--wd-surface-2); font-size: 12px; max-width: 260px; }
+    .chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chip button { border: 0; background: transparent; color: var(--wd-muted); cursor: pointer; font-size: 14px; padding: 0 4px; }
+    .devs { display: flex; flex-direction: column; gap: 8px; }
+    .dev { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--wd-border); background: var(--wd-surface); }
+    .dev.sel { border-color: var(--wd-accent); box-shadow: 0 0 0 1px var(--wd-accent) inset; }
+    .dev .ic { font-size: 26px; width: 34px; text-align: center; }
+    .dev .t { font-weight: 600; }
+    .dev .s { font-size: 12px; color: var(--wd-muted); }
+    .dev .star { border: 0; background: transparent; cursor: pointer; font-size: 18px; color: var(--wd-muted); }
+    .dev .star.on { color: #F59E0B; }
+    .tag { font: 600 10px var(--wd-mono); padding: 1px 6px; border-radius: 6px; background: var(--wd-surface-2); color: var(--wd-muted); margin-left: 6px; vertical-align: middle; }
+    .xfer { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--wd-border); background: var(--wd-surface); }
+    .xfer + .xfer { margin-top: 8px; }
+    .bar { height: 6px; border-radius: 3px; background: var(--wd-surface-2); overflow: hidden; margin: 8px 0 4px; }
+    .bar i { display: block; height: 100%; background: var(--wd-accent); transition: width .3s; }
+    .flist { font-size: 12px; color: var(--wd-muted); margin-top: 6px; }
+    .flist div { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
+    .flist .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sec-h { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; }
+    .sec-h h2 { margin: 0; font-size: 16px; flex: 1; }
+    dialog { background: var(--wd-surface); color: var(--wd-text); border: 1px solid var(--wd-border); border-radius: 20px; padding: 18px; width: min(520px, 94vw); }
+    dialog::backdrop { background: rgba(0,0,0,.55); }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+    .field label { font-size: 12px; color: var(--wd-muted); font-weight: 600; }
+    .msg { white-space: pre-wrap; word-break: break-word; background: var(--wd-surface-2); border-radius: 12px; padding: 12px; max-height: 40vh; overflow: auto; }
+    .empty { padding: 26px; text-align: center; color: var(--wd-muted); }
+    @media (max-width: 560px) { .pick { grid-template-columns: repeat(2, 1fr); } .top .wd-tabs { margin-left: 0; } .wd-app { position: relative; } #btnSettings { position: absolute; top: 14px; right: 14px; } }
+  </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:960px">
-    <div class="wd-header"><div class="wd-icon">📤</div><div><h1>Nearby Share</h1><div class="wd-sub">Device Link · your devices on this Wi-Fi</div></div></div>
-    <div id="setup" style="margin-bottom:14px"></div>
-    <div id="main"></div>
+  <div class="wd-app">
+    <div class="top">
+      <div class="wd-header" style="margin:0">
+        <div class="wd-icon" style="background:#2563EB;color:#fff">📤</div>
+        <div><h1>shareAnything</h1><div class="wd-sub">Files, folders and text to nearby devices. Works with LocalSend.</div></div>
+      </div>
+      <div class="wd-tabs" id="tabs">
+        <button class="wd-tab" data-view="receive">Receive</button>
+        <button class="wd-tab" data-view="send" aria-selected="true">Send</button>
+        <button class="wd-tab" data-view="history">History</button>
+      </div>
+      <button class="wd-btn wd-btn-ghost" id="btnSettings" title="Settings" style="font-size:18px">⚙︎</button>
+    </div>
+
+    <div class="wd-card" id="offCard" hidden style="margin-top:14px">
+      <div class="wd-row" style="gap:14px;flex-wrap:wrap">
+        <div class="wd-grow" style="min-width:220px"><h2 style="margin-bottom:4px">Turn on shareAnything</h2>
+          <p class="wd-muted wd-small">Lets LocalSend and shareAnything devices on this Wi-Fi find this device. Nothing is received unless you accept it.</p></div>
+        <button class="wd-btn wd-btn-primary" id="btnOn">Turn on</button>
+      </div>
+    </div>
+    <div class="wd-notice" id="errBox" hidden style="margin-top:12px"></div>
+
+    <!-- RECEIVE -->
+    <section class="view" id="v-receive" hidden>
+      <div class="wd-card hero">
+        <div class="radar" id="radar">📡</div>
+        <div class="alias" id="rAlias"></div>
+        <div class="fp" id="rInfo"></div>
+        <div style="margin-top:16px"><div class="wd-small wd-muted" style="margin-bottom:6px">Quick save</div>
+          <div class="seg" id="quick"><button data-q="ask">Off</button><button data-q="favorites">Favorites</button><button data-q="all">On</button></div></div>
+        <p class="wd-small wd-muted" id="quickHint" style="margin-top:8px"></p>
+      </div>
+      <div class="sec-h"><h2>Incoming</h2><button class="wd-btn wd-btn-sm" id="openRecv">Open Received folder</button></div>
+      <div id="incoming"></div>
+    </section>
+
+    <!-- SEND -->
+    <section class="view" id="v-send">
+      <div class="wd-card">
+        <h2 style="margin-bottom:10px">Selection</h2>
+        <div class="pick">
+          <button id="pFiles"><span class="ic">📄</span>Files</button>
+          <button id="pMedia"><span class="ic">🖼️</span>Media</button>
+          <button id="pFolder"><span class="ic">📁</span>Folder</button>
+          <button id="pText"><span class="ic">✏️</span>Text</button>
+        </div>
+        <div class="chips" id="selection"></div>
+        <div class="wd-row" id="selBar" hidden style="margin-top:10px"><span class="wd-small wd-muted wd-grow" id="selSum"></span><button class="wd-btn wd-btn-sm wd-btn-ghost" id="selClear">Clear</button></div>
+      </div>
+
+      <div class="sec-h"><h2>Nearby devices</h2>
+        <button class="wd-btn wd-btn-sm" id="multi" title="Send to several devices">Select several</button>
+        <button class="wd-btn wd-btn-sm" id="scan">Scan network</button>
+        <button class="wd-btn wd-btn-sm" id="addIp">Add by address</button>
+      </div>
+      <div class="devs" id="devices"></div>
+      <div class="wd-row" id="multiBar" hidden style="margin-top:10px"><div class="wd-spacer"></div><button class="wd-btn wd-btn-primary" id="sendMulti">Send to selected</button></div>
+      <p class="wd-small wd-muted" style="margin-top:14px">Can't see a device? Both need to be on the same Wi-Fi, and LocalSend must be open on the other device. Guest networks and some routers block discovery: use "Scan network" or "Add by address".</p>
+
+      <div class="sec-h"><h2>Sending</h2></div>
+      <div id="outgoing"></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="view" id="v-history" hidden>
+      <div class="wd-row" style="margin-bottom:10px;gap:8px"><input class="wd-input" id="hSearch" placeholder="Filter by name or device" style="max-width:260px"><div class="wd-spacer"></div>
+        <button class="wd-btn wd-btn-sm" id="hFolder">Open Received folder</button><button class="wd-btn wd-btn-sm wd-btn-ghost" id="hClear">Clear history</button></div>
+      <div id="history"></div>
+    </section>
+
+    <p class="wd-small wd-muted" style="margin-top:28px">Transfers go straight between devices on your network and never through the internet. Compatible with the LocalSend protocol (localsend.org).</p>
   </div>
-  <script src="linkkit.js"></script>
+
+  <dialog id="dlgSettings">
+    <h2 style="margin-bottom:12px">Settings</h2>
+    <label class="wd-row wd-small" style="margin-bottom:12px"><input type="checkbox" id="sOn"> Visible to nearby devices (receive)</label>
+    <div class="field"><label for="sAlias">Device name</label><input class="wd-input" id="sAlias" maxlength="40"></div>
+    <div class="field"><label for="sPin">PIN to receive (optional)</label><input class="wd-input" id="sPin" inputmode="numeric" maxlength="12" placeholder="No PIN"></div>
+    <div class="field"><label for="sAuto">Quick save</label><select class="wd-select" id="sAuto">
+      <option value="ask">Off: ask every time</option><option value="favorites">Favorites: save from starred devices without asking</option><option value="all">On: save everything without asking</option></select></div>
+    <label class="wd-row wd-small" style="margin-bottom:8px"><input type="checkbox" id="sCopy"> Copy received messages to the clipboard</label>
+    <label class="wd-row wd-small" style="margin-bottom:8px"><input type="checkbox" id="sLink"> Also show my paired Device Link devices</label>
+    <p class="wd-small wd-muted" id="sFp" style="margin-top:8px;word-break:break-all"></p>
+    <div class="wd-row" style="justify-content:flex-end;margin-top:12px"><button class="wd-btn wd-btn-primary" id="sDone">Done</button></div>
+  </dialog>
+
+  <dialog id="dlgText">
+    <h2 style="margin-bottom:10px">Send text</h2>
+    <textarea class="wd-input" id="tBody" rows="6" placeholder="A message, a link, a code…"></textarea>
+    <div class="wd-row" style="margin-top:12px"><button class="wd-btn wd-btn-sm" id="tPaste">Paste clipboard</button><div class="wd-spacer"></div><button class="wd-btn" id="tCancel">Cancel</button><button class="wd-btn wd-btn-primary" id="tOk">Add</button></div>
+  </dialog>
+
+  <dialog id="dlgIncoming">
+    <h2 id="iTitle" style="margin-bottom:6px"></h2>
+    <p class="wd-small wd-muted" id="iSub" style="margin-bottom:10px"></p>
+    <div id="iBody"></div>
+    <div class="wd-row" style="margin-top:14px"><div class="wd-spacer"></div><button class="wd-btn" id="iNo">Decline</button><button class="wd-btn wd-btn-primary" id="iYes">Accept</button></div>
+  </dialog>
+
+  <dialog id="dlgMsg">
+    <h2 id="mTitle" style="margin-bottom:10px"></h2>
+    <div class="msg" id="mBody"></div>
+    <div class="wd-row" style="margin-top:14px"><div class="wd-spacer"></div><button class="wd-btn" id="mOpen" hidden>Open link</button><button class="wd-btn" id="mCopy">Copy</button><button class="wd-btn wd-btn-primary" id="mClose">Close</button></div>
+  </dialog>
+
+  <dialog id="dlgAdd">
+    <h2 style="margin-bottom:6px">Add a device by address</h2>
+    <p class="wd-small wd-muted" style="margin-bottom:10px">In LocalSend, the address is under Receive → (i). Example: 192.168.1.20</p>
+    <input class="wd-input" id="aAddr" placeholder="192.168.1.20 or 192.168.1.20:53317">
+    <div class="wd-row" style="margin-top:12px"><div class="wd-spacer"></div><button class="wd-btn" id="aCancel">Cancel</button><button class="wd-btn wd-btn-primary" id="aOk">Add</button></div>
+  </dialog>
+
   <script src="app.js"></script>
 </body>
 </html>

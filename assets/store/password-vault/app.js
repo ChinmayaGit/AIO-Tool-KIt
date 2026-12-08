@@ -21,7 +21,8 @@
 
   const TYPES = {
     login: { label: 'Login', plural: 'Logins', icon: '🔑', fields: [
-      ['url', 'Website / app', 'text'], ['username', 'Username / email / phone', 'text'], ['password', 'Password', 'secret']] },
+      ['url', 'Website / app', 'text'], ['username', 'Username / email / phone', 'text'], ['password', 'Password', 'secret'],
+      ['totp', 'Authenticator key (TOTP)', 'secret']] },
     card: { label: 'Card', plural: 'Cards', icon: '💳', fields: [
       ['bank', 'Bank / issuer', 'text'], ['holder', 'Name on card', 'text'], ['number', 'Card number', 'secret'],
       ['expiry', 'Expiry (MM/YY)', 'text'], ['cvv', 'CVV', 'secret'], ['pin', 'Card PIN', 'secret']] },
@@ -29,9 +30,16 @@
       ['bank', 'Bank name', 'text'], ['holder', 'Account holder', 'text'], ['account', 'Account number', 'secret'],
       ['ifsc', 'IFSC / routing / sort code', 'text'], ['swift', 'SWIFT / BIC', 'text'], ['branch', 'Branch', 'text']] },
     pin: { label: 'PIN', plural: 'PINs', icon: '🔢', fields: [['pin', 'PIN / passcode', 'secret']] },
+    identity: { label: 'Identity', plural: 'Identities', icon: '🪪', fields: [
+      ['firstName', 'First name', 'text'], ['lastName', 'Last name', 'text'], ['email', 'Email', 'text'], ['phone', 'Phone', 'text'],
+      ['company', 'Company', 'text'], ['address1', 'Address', 'text'], ['city', 'City', 'text'], ['state', 'State / region', 'text'],
+      ['postalCode', 'Postal code', 'text'], ['country', 'Country', 'text'], ['username', 'Username', 'text'],
+      ['ssn', 'National ID / SSN / Aadhaar', 'secret'], ['passportNumber', 'Passport number', 'secret'], ['licenseNumber', 'Driving licence', 'secret']] },
     note: { label: 'Secure note', plural: 'Notes', icon: '📝', fields: [] },
   };
   // Suggestions for "what is the other entry to this one" when linking.
+  const VK = window.VaultKit;
+  const DAY = 86400000;
   const ROLES = ['App login', 'Net banking', 'App PIN', 'Bank PIN', 'UPI PIN', 'Card', 'Card PIN', 'Bank account', 'Email', 'Recovery', 'Related'];
 
   // ------------------------------------------------------------------ state
@@ -40,6 +48,9 @@
   let vaultRaw = null;      // Uint8Array while unlocked (needed to re-wrap / enable fingerprint)
   let items = new Map();    // id → decrypted entry
   let filter = 'all';
+  let folderFilter = '';
+  let genOpts = { kind: 'password', length: 20, upper: true, lower: true, number: true, special: true, minNumber: 1, minSpecial: 1, avoidAmbiguous: false, words: 5, separator: '-', capitalize: true, includeNumber: true };
+  const genHistory = [];
   let selected = null;
   let bioAvailable = false;
   let bioEnabled = false;
@@ -103,7 +114,10 @@
         items.set(d._id, e);
       } catch (_) { /* corrupt entry: skip rather than lock the user out */ }
     }
+    // Like Bitwarden, entries stay in the trash for 30 days.
+    for (const e of [...items.values()]) if (e.deleted && Date.now() - e.deleted > 30 * DAY) await removeEntry(e.id);
   }
+  const alive = () => [...items.values()].filter((e) => !e.deleted);
 
   async function persist(entry) {
     const { id, ...data } = entry;
@@ -319,14 +333,15 @@
   }
 
   // ------------------------------------------------------------------ render
-  const sorted = () => [...items.values()].sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || a.title.localeCompare(b.title));
+  const sorted = () => [...items.values()].filter((e) => (filter === 'trash' ? e.deleted : !e.deleted)).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || a.title.localeCompare(b.title));
   const last4 = (s) => (s || '').replace(/\s+/g, '').slice(-4);
 
   function subtitle(e) {
     const f = e.fields || {};
     switch (e.type) {
       case 'login': return f.username || f.url || '';
-      case 'card': return [f.bank, f.number ? '•••• ' + last4(f.number) : ''].filter(Boolean).join(' · ');
+      case 'card': return [f.bank || VK.cardBrand(f.number), f.number ? '•••• ' + last4(f.number) : '', cardWarn(f.expiry)].filter(Boolean).join(' · ');
+      case 'identity': return [[f.firstName, f.lastName].filter(Boolean).join(' '), f.email].filter(Boolean).join(' · ');
       case 'bank': return [f.bank, f.account ? '•••• ' + last4(f.account) : ''].filter(Boolean).join(' · ');
       case 'pin': {
         const owner = (e.links || []).map((l) => items.get(l.id)).find(Boolean);
@@ -339,28 +354,33 @@
   function matches(e, q) {
     if (!q) return true;
     const f = e.fields || {};
-    const hay = [e.title, e.notes, f.url, f.username, f.bank, f.holder, f.branch,
+    const hay = [e.title, e.notes, e.folder, f.url, f.username, f.bank, f.holder, f.branch, f.firstName, f.lastName, f.email, f.company,
       ...(e.custom || []).filter((c) => !c.secret).map((c) => c.label + ' ' + c.value)].join(' ').toLowerCase();
     return hay.includes(q);
   }
 
   function renderChips() {
-    const counts = { all: items.size };
-    for (const e of items.values()) counts[e.type] = (counts[e.type] || 0) + 1;
-    const keys = ['all', ...Object.keys(TYPES).filter((t) => counts[t])];
+    const live = alive();
+    const counts = { all: live.length, fav: live.filter((e) => e.fav).length, trash: items.size - live.length };
+    for (const e of live) counts[e.type] = (counts[e.type] || 0) + 1;
+    const keys = ['all', ...(counts.fav ? ['fav'] : []), ...Object.keys(TYPES).filter((t) => counts[t]), ...(counts.trash ? ['trash'] : [])];
     if (!keys.includes(filter)) filter = 'all';
-    $('chips').innerHTML = keys.map((k) => `<button class="chip ${k === filter ? 'on' : ''}" data-f="${k}">${
-      k === 'all' ? 'All' : TYPES[k].icon + ' ' + TYPES[k].plural} <span class="wd-muted">${counts[k]}</span></button>`).join('');
+    const label = (k) => (k === 'all' ? 'All' : k === 'fav' ? '★ Favourites' : k === 'trash' ? '🗑 Trash' : TYPES[k].icon + ' ' + TYPES[k].plural);
+    $('chips').innerHTML = keys.map((k) => `<button class="chip ${k === filter ? 'on' : ''}" data-f="${k}">${label(k)} <span class="wd-muted">${counts[k]}</span></button>`).join('');
+    const folders = [...new Set(live.map((e) => e.folder).filter(Boolean))].sort();
+    if (folderFilter && !folders.includes(folderFilter)) folderFilter = '';
+    $('folderSel').hidden = !folders.length;
+    $('folderSel').innerHTML = `<option value="">📁 All folders</option>${folders.map((f) => `<option ${f === folderFilter ? 'selected' : ''}>${esc(f)}</option>`).join('')}`;
   }
 
   function renderList() {
     const q = $('search').value.trim().toLowerCase();
-    const list = sorted().filter((e) => (filter === 'all' || e.type === filter) && matches(e, q));
+    const list = sorted().filter((e) => (filter === 'all' || filter === 'trash' || (filter === 'fav' ? e.fav : e.type === filter)) && (!folderFilter || e.folder === folderFilter) && matches(e, q));
     if (!items.size) {
       $('list').innerHTML = `<div class="wd-empty">Your vault is empty.<br><br><button class="wd-btn wd-btn-primary" data-act="add">+ Add your first entry</button></div>`;
       return;
     }
-    if (!list.length) { $('list').innerHTML = '<div class="wd-empty">Nothing matches.</div>'; return; }
+    if (!list.length) { $('list').innerHTML = `<div class="wd-empty">${filter === 'trash' ? 'The trash is empty.' : 'Nothing matches.'}</div>`; return; }
     $('list').innerHTML = list.map((e) => `
       <button class="row ${e.id === selected ? 'on' : ''}" data-id="${e.id}">
         <span class="tico">${TYPES[e.type].icon}</span>
@@ -383,6 +403,7 @@
   function valueOf(e, key) {
     if (key === 'notes') return e.notes;
     if (key.startsWith('c:')) return ((e.custom || [])[+key.slice(2)] || {}).value;
+    if (key.startsWith('h:')) return ((e.history || [])[+key.slice(2)] || {}).password;
     return (e.fields || {})[key];
   }
 
@@ -397,12 +418,20 @@
     }
     const t = TYPES[e.type];
     const f = e.fields || {};
-    let rows = t.fields.map(([k, label, kind]) => fieldRow(e.id, k, label, f[k], kind === 'secret')).join('');
+    let rows = t.fields.filter(([k]) => k !== 'totp').map(([k, label, kind]) => fieldRow(e.id, k, label, f[k], kind === 'secret')).join('');
+    if (f.totp) rows += `<div class="field"><div class="wd-grow"><div class="lbl">Verification code (TOTP)</div><div class="val totp"><span id="totpCode">······</span> <i class="ring" id="totpRing"></i></div></div>
+      <button class="ib" data-act="reveal" data-k="totp" title="Show the key">🔑</button><button class="ib" data-act="copytotp" title="Copy code">⧉</button></div>
+      ${shown.has(e.id + ':totp') ? `<div class="field"><div class="wd-grow"><div class="lbl">Authenticator key</div><div class="val">${esc(f.totp)}</div></div></div>` : ''}`;
+    if (e.type === 'login' && f.url) rows += `<div class="wd-row" style="gap:6px;margin:4px 0 6px"><button class="wd-btn wd-btn-sm" data-act="openurl">↗ Open website</button>${/^http:\/\//i.test(f.url) ? '<span class="wd-badge wd-badge-amber">Not secure (http)</span>' : ''}</div>`;
+    if (e.type === 'login' && f.password) { const [lbl, col] = VK.strengthLabel(VK.strength(f.password)); rows += `<div class="wd-small" style="margin:2px 0 8px">Password strength: <b style="color:${col}">${lbl}</b>${e.pwChanged ? ` · changed ${wd.ui.timeAgo(new Date(e.pwChanged).toISOString())}` : ''}</div>`; }
+    if (e.type === 'card' && f.number) { const w = cardWarn(f.expiry); rows += `<div class="wd-small" style="margin:2px 0 8px">${esc(VK.cardBrand(f.number))}${VK.luhn(f.number) ? '' : ' · <span style="color:var(--wd-amber)">the number may be mistyped</span>'}${w ? ` · <span style="color:var(--wd-amber)">${esc(w)}</span>` : ''}</div>`; }
     rows += (e.custom || []).map((c, i) => fieldRow(e.id, 'c:' + i, c.label || 'Field', c.value, !!c.secret)).join('');
     rows += fieldRow(e.id, 'notes', 'Notes', e.notes, false, false);
-    const direct = (e.links || []).map((l) => ({ l, o: items.get(l.id) })).filter((x) => x.o);
+    if (e.folder) rows += `<div class="wd-small wd-muted" style="margin-top:6px">📁 ${esc(e.folder)}</div>`;
+    const hist = (e.history || []).map((h, i) => fieldRow(e.id, 'h:' + i, new Date(h.date).toLocaleString(), h.password, true)).join('');
+    const direct = (e.links || []).map((l) => ({ l, o: items.get(l.id) })).filter((x) => x.o && !x.o.deleted);
     const directIds = new Set(direct.map((x) => x.o.id));
-    const indirect = group(e.id).filter((o) => !directIds.has(o.id));
+    const indirect = group(e.id).filter((o) => !directIds.has(o.id) && !o.deleted);
     const linkRow = (o, role, removable) => `
       <div class="link-row" data-open="${o.id}">
         <span class="tico">${TYPES[o.type].icon}</span>
@@ -414,18 +443,24 @@
       <div class="dhead">
         <span class="tico">${t.icon}</span>
         <div class="wd-grow"><h2 class="wd-ellipsis">${esc(e.title)}</h2><div class="wd-small wd-muted">${t.label} · updated ${wd.ui.timeAgo(new Date(e.updated).toISOString())}</div></div>
-        <button class="ib" data-act="fav" title="Favorite">${e.fav ? '★' : '☆'}</button>
-        <button class="ib" data-act="edit" title="Edit">✎</button>
+        ${e.deleted ? '' : `<button class="ib" data-act="fav" title="Favourite">${e.fav ? '★' : '☆'}</button>
+        <button class="ib" data-act="clone" title="Make a copy">⧉</button>
+        <button class="ib" data-act="edit" title="Edit">✎</button>`}
       </div>
+      ${e.deleted ? `<div class="wd-notice" style="margin-bottom:12px">🗑 In the trash. It will be deleted for good ${new Date(e.deleted + 30 * DAY).toLocaleDateString()}.</div>` : ''}
       <div>${rows || '<p class="wd-muted">No details yet. Tap ✎ to add some.</p>'}</div>
       <div class="sect">
         <h3>🔗 Linked <span class="wd-spacer"></span><button class="wd-btn wd-btn-sm" data-act="link">+ Link</button></h3>
         ${direct.length ? direct.map((x) => linkRow(x.o, x.l.role, true)).join('') : '<p class="wd-small wd-muted">Nothing linked yet. Link related entries, e.g. this account’s app login, card and PINs.</p>'}
       </div>
       ${indirect.length ? `<div class="sect"><h3>Also in this group</h3>${indirect.map((o) => linkRow(o, '', false)).join('')}</div>` : ''}
+      ${hist ? `<div class="sect"><h3>Password history <span class="wd-small wd-muted">${e.history.length}</span></h3>${hist}</div>` : ''}
       <div class="actions" style="justify-content:flex-start;margin-top:22px">
-        <button class="wd-btn wd-btn-danger wd-btn-sm" data-act="delete">Delete</button>
+        ${e.deleted
+          ? '<button class="wd-btn wd-btn-primary wd-btn-sm" data-act="restore">Restore</button><button class="wd-btn wd-btn-danger wd-btn-sm" data-act="purge">Delete forever</button>'
+          : '<button class="wd-btn wd-btn-danger wd-btn-sm" data-act="delete">Move to trash</button>'}
       </div>`;
+    tickTotp();
   }
 
   function render() {
@@ -455,6 +490,9 @@
 
   // ---------------------------------------------------------------- events
   $('search').addEventListener('input', renderList);
+  $('folderSel').addEventListener('change', () => { folderFilter = $('folderSel').value; renderList(); });
+  $('genBtn').addEventListener('click', () => generatorDialog());
+  $('healthBtn').addEventListener('click', healthDialog);
   $('chips').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-f]');
     if (!b) return;
@@ -490,8 +528,19 @@
       if (act === 'edit') return editEntry(e);
       if (act === 'link') return linkDialog(e);
       if (act === 'unlink') { await unlink(e.id, btn.dataset.id); return render(); }
+      if (act === 'copytotp') { const r = await VK.totp(f2(e).totp).catch(() => null); return r ? copy(r.code) : wd.ui.toast('The authenticator key is not valid', 'error'); }
+      if (act === 'openurl') { const u = f2(e).url; return wd.openUrl(/^[a-z][\w+.-]*:/i.test(u) ? u : 'https://' + u); }
+      if (act === 'clone') { const c = JSON.parse(JSON.stringify(e)); delete c.id; c.title += ' (copy)'; c.links = []; c.history = []; c.created = Date.now(); selected = await persist(c); return render(); }
       if (act === 'delete') {
-        if (!(await ask({ title: `Delete “${e.title}”?`, message: 'This cannot be undone. Links to it are removed too.', ok: 'Delete', danger: true }))) return;
+        e.deleted = Date.now();
+        await persist(e);
+        selected = null;
+        wd.ui.toast('Moved to the trash for 30 days', 'ok');
+        return render();
+      }
+      if (act === 'restore') { delete e.deleted; await persist(e); wd.ui.toast('Restored', 'ok'); return render(); }
+      if (act === 'purge') {
+        if (!(await ask({ title: `Delete “${e.title}” forever?`, message: 'This cannot be undone. Links to it are removed too.', ok: 'Delete forever', danger: true }))) return;
         await removeEntry(e.id);
         selected = null;
         return render();
@@ -508,6 +557,8 @@
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeModal(); });
 
   function openModal(html) {
+    // A new dialog never inherits the previous one's handlers.
+    $('sheet').onclick = $('sheet').onsubmit = $('sheet').onchange = $('sheet').oninput = null;
     $('sheet').innerHTML = html;
     $('modal').hidden = false;
     const first = $('sheet').querySelector('input:not([type=checkbox]),textarea');
@@ -516,7 +567,9 @@
   function closeModal() {
     $('modal').hidden = true;
     $('sheet').innerHTML = '';
-    $('sheet').onclick = $('sheet').onsubmit = $('sheet').onchange = null;
+    $('sheet').onclick = $('sheet').onsubmit = $('sheet').onchange = $('sheet').oninput = null;
+    clearInterval(totpTimer);
+    if (items.get(selected) && $('totpCode')) tickTotp();
   }
 
   /** In-page replacement for confirm()/prompt(), which the WebView does not show on phones. */
@@ -537,29 +590,11 @@
   }
 
   // ---------------------------------------------------------------- editor
-  function generatePassword(len = 20) {
-    const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%^&*-_=+?'];
-    const all = sets.join('');
-    const out = sets.map((s) => s[randInt(s.length)]);
-    while (out.length < len) out.push(all[randInt(all.length)]);
-    for (let i = out.length - 1; i > 0; i--) { const j = randInt(i + 1); [out[i], out[j]] = [out[j], out[i]]; }
-    return out.join('');
-  }
-  function randInt(n) {
-    const lim = Math.floor(0x100000000 / n) * n;
-    const b = new Uint32Array(1);
-    do crypto.getRandomValues(b); while (b[0] >= lim);
-    return b[0] % n;
-  }
-  function strength(pw) {
-    if (!pw) return 0;
-    let pool = 0;
-    if (/[a-z]/.test(pw)) pool += 26;
-    if (/[A-Z]/.test(pw)) pool += 26;
-    if (/\d/.test(pw)) pool += 10;
-    if (/[^a-zA-Z0-9]/.test(pw)) pool += 32;
-    return Math.min(1, (pw.length * Math.log2(pool || 1)) / 100);
-  }
+  const strength = VK.strength;
+  /** A new password with the generator's saved settings. */
+  const generate = () => (genOpts.kind === 'passphrase'
+    ? VK.passphrase({ words: genOpts.words, separator: genOpts.separator, capitalize: genOpts.capitalize, number: genOpts.includeNumber })
+    : VK.password(genOpts)).value;
 
   function editEntry(existing, presetType) {
     const draft = existing
@@ -579,7 +614,8 @@
           ${t.fields.map(([k, label, kind]) => kind === 'secret'
             ? `<label class="f"><span>${label}</span><div class="pw"><input class="wd-input" type="password" name="f:${k}" value="${esc(draft.fields[k] || '')}" ${k === 'pin' || k === 'cvv' ? 'inputmode="numeric"' : ''}>
                 <button type="button" class="ib" data-eye title="Show">👁</button>${k === 'password' ? '<button type="button" class="ib" data-gen title="Generate">🎲</button>' : ''}</div>
-                ${k === 'password' ? '<div class="strength"><i id="str"></i></div>' : ''}</label>`
+                ${k === 'password' ? '<div class="strength"><i id="str"></i></div><div class="wd-small wd-muted" id="strLbl"></div>' : ''}
+                ${k === 'totp' ? '<div class="wd-small wd-muted" style="margin-top:3px">The setup key or otpauth:// link a site shows next to its QR code.</div>' : ''}</label>`
             : `<label class="f"><span>${label}</span><input class="wd-input" name="f:${k}" value="${esc(draft.fields[k] || '')}"></label>`).join('')}
           <div class="f"><span class="wd-small wd-muted">Extra fields</span><div id="customs" style="margin-top:4px">${(draft.custom || []).map((c, i) => `
             <div class="custom"><input class="wd-input" data-c="${i}" data-p="label" placeholder="Label" value="${esc(c.label)}">
@@ -587,7 +623,9 @@
               <label class="check" title="Hide this value"><input type="checkbox" data-c="${i}" data-p="secret" ${c.secret ? 'checked' : ''}>🔒</label>
               <button type="button" class="ib" data-rmc="${i}" title="Remove">✕</button></div>`).join('')}</div>
             <button type="button" class="wd-btn wd-btn-sm" data-addc style="margin-top:4px">+ Add field</button></div>
-          <label class="f" style="margin-top:10px"><span>Notes</span><textarea class="wd-input" name="notes">${esc(draft.notes || '')}</textarea></label>
+          <label class="f" style="margin-top:10px"><span>Folder</span><input class="wd-input" name="folder" list="folderList" value="${esc(draft.folder || '')}" placeholder="None">
+            <datalist id="folderList">${[...new Set(alive().map((x) => x.folder).filter(Boolean))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist></label>
+          <label class="f"><span>Notes</span><textarea class="wd-input" name="notes">${esc(draft.notes || '')}</textarea></label>
           <div class="actions">
             <button type="button" class="wd-btn wd-btn-ghost" data-cancel>Cancel</button>
             <button type="submit" class="wd-btn wd-btn-primary">${isNew ? 'Save' : 'Save changes'}</button>
@@ -598,7 +636,8 @@
         const s = strength(pwInput.value);
         const bar = $('str');
         bar.style.width = Math.round(s * 100) + '%';
-        bar.style.background = s < 0.4 ? 'var(--wd-red)' : s < 0.7 ? 'var(--wd-amber)' : 'var(--wd-green)';
+        bar.style.background = VK.strengthLabel(s)[1];
+        $('strLbl').textContent = pwInput.value ? VK.strengthLabel(s)[0] : '';
       };
       if (pwInput) { pwInput.addEventListener('input', meter); meter(); }
     };
@@ -608,6 +647,7 @@
       if (!form) return;
       draft.title = form.title.value.trim();
       draft.notes = form.notes.value;
+      draft.folder = form.folder.value.trim();
       for (const [k] of TYPES[draft.type].fields) {
         const inp = form.elements['f:' + k];
         if (inp) draft.fields[k] = inp.value;
@@ -628,7 +668,7 @@
       if (eye) { const inp = eye.parentElement.querySelector('input'); inp.type = inp.type === 'password' ? 'text' : 'password'; return; }
       if (ev.target.closest('[data-gen]')) {
         const inp = $('sheet').querySelector('[name="f:password"]');
-        inp.value = generatePassword();
+        inp.value = generate();
         inp.type = 'text';
         inp.dispatchEvent(new Event('input'));
         return;
@@ -649,6 +689,16 @@
       const keep = new Set(TYPES[draft.type].fields.map(([k]) => k));
       draft.fields = Object.fromEntries(Object.entries(draft.fields).filter(([k, v]) => keep.has(k) && v));
       draft.custom = draft.custom.filter((c) => c.label || c.value);
+      if (draft.fields.totp) {
+        try { await VK.totp(draft.fields.totp); } catch (_) { return wd.ui.toast('The authenticator key is not valid. Paste the setup key or otpauth:// link.', 'error'); }
+      }
+      // Keep the last five passwords, like Bitwarden's password history.
+      const oldPw = existing && existing.type === 'login' ? (existing.fields || {}).password : '';
+      if (oldPw && oldPw !== draft.fields.password) {
+        draft.history = [{ password: oldPw, date: Date.now() }, ...(existing.history || [])].slice(0, 5);
+        draft.pwChanged = Date.now();
+      }
+      if (isNew) { draft.created = Date.now(); if (draft.fields.password) draft.pwChanged = Date.now(); }
       selected = await persist(draft);
       closeModal();
       render();
@@ -716,6 +766,269 @@
     };
   }
 
+  // ------------------------------------------------------------- helpers
+  const f2 = (e) => e.fields || {};
+  function cardWarn(exp) {
+    const x = VK.expiry(exp);
+    if (!x) return '';
+    const end = new Date(x.year, x.month, 1).getTime(); // first day after the expiry month
+    if (end < Date.now()) return 'Expired';
+    if (end - Date.now() < 60 * DAY) return 'Expires soon';
+    return '';
+  }
+  let totpTimer = null;
+  async function tickTotp() {
+    clearInterval(totpTimer);
+    const e = items.get(selected);
+    if (!e || !f2(e).totp) return;
+    const run = async () => {
+      const el = $('totpCode');
+      if (!el) return clearInterval(totpTimer);
+      try {
+        const r = await VK.totp(f2(e).totp);
+        el.textContent = r.code.length === 6 ? r.code.slice(0, 3) + ' ' + r.code.slice(3) : r.code;
+        $('totpRing').style.setProperty('--p', r.left / r.period);
+        $('totpRing').textContent = r.left;
+      } catch (_) { el.textContent = 'Key not valid'; clearInterval(totpTimer); }
+    };
+    run();
+    totpTimer = setInterval(run, 1000);
+  }
+
+  // ------------------------------------------------------------ generator
+  function generatorDialog() {
+    let cur = '';
+    const draw = () => {
+      const g = genOpts, pw = g.kind === 'password';
+      openModal(`
+        <h2>Password generator</h2>
+        <div class="seg" id="gKind" style="margin-bottom:12px">
+          <button type="button" data-kind="password" class="${pw ? 'on' : ''}">Password</button>
+          <button type="button" data-kind="passphrase" class="${pw ? '' : 'on'}">Passphrase</button>
+        </div>
+        <div class="genout"><span id="gOut"></span></div>
+        <div class="strength" style="margin:6px 0 2px"><i id="gStr"></i></div>
+        <div class="wd-small wd-muted" id="gInfo" style="margin-bottom:12px"></div>
+        <form id="gForm" autocomplete="off">
+        ${pw ? `
+          <label class="f"><span>Length: <b id="gLenV">${g.length}</b></span><input type="range" min="5" max="128" name="length" value="${g.length}" style="width:100%"></label>
+          <div class="gopts">
+            <label class="check"><input type="checkbox" name="upper" ${g.upper ? 'checked' : ''}> A–Z</label>
+            <label class="check"><input type="checkbox" name="lower" ${g.lower ? 'checked' : ''}> a–z</label>
+            <label class="check"><input type="checkbox" name="number" ${g.number ? 'checked' : ''}> 0–9</label>
+            <label class="check"><input type="checkbox" name="special" ${g.special ? 'checked' : ''}> !@#$%^&amp;*</label>
+            <label class="check"><input type="checkbox" name="avoidAmbiguous" ${g.avoidAmbiguous ? 'checked' : ''}> Avoid look-alikes (I l O 0 1)</label>
+          </div>
+          <div class="wd-row" style="gap:8px;margin-top:8px">
+            <label class="f wd-grow"><span>At least this many numbers</span><input class="wd-input" type="number" min="0" max="9" name="minNumber" value="${g.minNumber}"></label>
+            <label class="f wd-grow"><span>At least this many symbols</span><input class="wd-input" type="number" min="0" max="9" name="minSpecial" value="${g.minSpecial}"></label>
+          </div>` : `
+          <label class="f"><span>Words: <b id="gLenV">${g.words}</b></span><input type="range" min="3" max="20" name="words" value="${g.words}" style="width:100%"></label>
+          <label class="f"><span>Between words</span><input class="wd-input" name="separator" maxlength="1" value="${esc(g.separator)}"></label>
+          <div class="gopts">
+            <label class="check"><input type="checkbox" name="capitalize" ${g.capitalize ? 'checked' : ''}> Capitalise</label>
+            <label class="check"><input type="checkbox" name="includeNumber" ${g.includeNumber ? 'checked' : ''}> Add a number</label>
+          </div>`}
+        </form>
+        ${genHistory.length ? `<details style="margin-top:10px"><summary class="wd-small wd-muted">Recently generated (this session)</summary>${genHistory.map((h, i) => `<div class="field"><div class="val wd-grow">${esc(h)}</div><button class="ib" data-gh="${i}" title="Copy">⧉</button></div>`).join('')}</details>` : ''}
+        <div class="actions">
+          <button type="button" class="wd-btn wd-btn-ghost" data-cancel>Close</button>
+          <button type="button" class="wd-btn" id="gNew">↻ New</button>
+          <button type="button" class="wd-btn wd-btn-primary" id="gCopy">⧉ Copy</button>
+        </div>`);
+      regen();
+    };
+    const regen = () => {
+      const r = genOpts.kind === 'passphrase'
+        ? VK.passphrase({ words: genOpts.words, separator: genOpts.separator, capitalize: genOpts.capitalize, number: genOpts.includeNumber })
+        : VK.password(genOpts);
+      cur = r.value;
+      $('gOut').textContent = cur;
+      const s = Math.min(1, r.bits / 100), [lbl, col] = VK.strengthLabel(s);
+      $('gStr').style.width = Math.round(s * 100) + '%';
+      $('gStr').style.background = col;
+      $('gInfo').textContent = `${lbl} · about ${r.bits} bits of randomness`;
+    };
+    const save = () => wd.kv.set('gen', genOpts);
+    draw();
+    $('sheet').onsubmit = (ev) => ev.preventDefault();
+    $('sheet').oninput = (ev) => {
+      const t = ev.target;
+      if (!t.name) return;
+      genOpts[t.name] = t.type === 'checkbox' ? t.checked : t.type === 'range' || t.type === 'number' ? +t.value : t.value;
+      if (genOpts.kind === 'password' && !['upper', 'lower', 'number', 'special'].some((k) => genOpts[k])) { genOpts.lower = true; $('gForm').lower.checked = true; }
+      if (t.type === 'range') $('gLenV').textContent = t.value;
+      save(); regen();
+    };
+    $('sheet').onclick = async (ev) => {
+      if (ev.target.closest('[data-cancel]')) return closeModal();
+      const k = ev.target.closest('#gKind button');
+      if (k) { genOpts.kind = k.dataset.kind; save(); return draw(); }
+      if (ev.target.closest('#gNew')) return regen();
+      if (ev.target.closest('#gCopy')) { genHistory.unshift(cur); genHistory.splice(10); return copy(cur); }
+      const h = ev.target.closest('[data-gh]');
+      if (h) return copy(genHistory[+h.dataset.gh]);
+    };
+  }
+
+  // ---------------------------------------------------------- vault health
+  function healthDialog() {
+    const live = alive();
+    const logins = live.filter((e) => e.type === 'login' && f2(e).password);
+    const byPw = new Map();
+    for (const e of logins) byPw.set(f2(e).password, [...(byPw.get(f2(e).password) || []), e]);
+    const reused = [...byPw.values()].filter((g) => g.length > 1).flat();
+    const weak = logins.filter((e) => VK.strength(f2(e).password) < 0.35);
+    const old = logins.filter((e) => Date.now() - (e.pwChanged || e.created || e.updated) > 365 * DAY);
+    const http = live.filter((e) => e.type === 'login' && /^http:\/\//i.test(f2(e).url || ''));
+    const cards = live.filter((e) => e.type === 'card' && cardWarn(f2(e).expiry));
+    const no2fa = logins.filter((e) => !f2(e).totp);
+    const row = (e, note) => `<button type="button" class="row" data-go="${e.id}"><span class="tico">${TYPES[e.type].icon}</span><span class="wd-grow"><div class="t wd-ellipsis">${esc(e.title)}</div><div class="s wd-ellipsis">${esc(note || subtitle(e))}</div></span></button>`;
+    const sect = (icon, title, help, list, note) => `<details class="hsect" ${list.length ? '' : 'disabled'}><summary><span>${icon}</span><b class="wd-grow">${title}</b><span class="wd-badge ${list.length ? 'wd-badge-amber' : 'wd-badge-green'}">${list.length || '✓'}</span></summary>
+      <p class="wd-small wd-muted" style="margin:4px 0 8px">${help}</p>${list.map((e) => row(e, note && note(e))).join('')}</details>`;
+    const score = logins.length ? Math.round(100 * (1 - new Set([...weak, ...reused].map((e) => e.id)).size / logins.length)) : 100;
+    openModal(`
+      <h2>Vault health</h2>
+      <div class="score"><b>${score}</b><span>/ 100<br><span class="wd-small wd-muted">${logins.length} passwords checked</span></span></div>
+      ${sect('🔁', 'Reused passwords', 'If one site leaks, every account with the same password is at risk. Give each one its own.', reused, (e) => `Used ${byPw.get(f2(e).password).length} times`)}
+      ${sect('🪫', 'Weak passwords', 'Short or easy to guess. Use the generator for a strong one.', weak)}
+      <div id="pwnedSect">${sect('🚨', 'Exposed passwords', 'Not checked yet. The check uses Have I Been Pwned: only the first 5 characters of each password’s SHA-1 hash leave this device, never the password.', [])}
+        <button type="button" class="wd-btn wd-btn-sm" id="pwnedGo" style="margin:4px 0 10px">Check online now</button></div>
+      ${sect('🕰', 'Old passwords', 'Not changed for over a year.', old)}
+      ${sect('🔓', 'Unsecured websites', 'These addresses start with http://, so what you type there is not encrypted. Switch them to https:// if the site supports it.', http)}
+      ${sect('📱', 'No two-step codes saved', 'Turn on two-step login where the site offers it, and keep the authenticator key here.', no2fa)}
+      ${sect('💳', 'Cards expired or expiring soon', 'Update the card details when the new card arrives.', cards, (e) => cardWarn(f2(e).expiry))}
+      <div class="actions"><button type="button" class="wd-btn wd-btn-primary" data-cancel>Done</button></div>`);
+    $('sheet').onsubmit = null;
+    $('sheet').oninput = null;
+    $('sheet').onclick = async (ev) => {
+      if (ev.target.closest('[data-cancel]')) return closeModal();
+      const go = ev.target.closest('[data-go]');
+      if (go) { selected = go.dataset.go; filter = 'all'; closeModal(); shown.clear(); render(); return; }
+      if (ev.target.closest('#pwnedGo')) {
+        const btn = $('pwnedGo');
+        btn.disabled = true;
+        const found = [], counts = new Map();
+        const pws = [...byPw.keys()];
+        try {
+          for (let i = 0; i < pws.length; i++) {
+            btn.textContent = `Checking ${i + 1} of ${pws.length}…`;
+            counts.set(pws[i], await VK.pwnedCount(pws[i], async (url) => {
+              const r = await wd.net.fetch(url, { headers: { 'Add-Padding': 'true' }, timeout: 20 });
+              if (!r.ok) throw new Error('The breach service answered ' + r.status);
+              return r.text;
+            }));
+          }
+        } catch (e) { btn.disabled = false; btn.textContent = 'Try again'; return wd.ui.toast('Could not check: ' + e.message, 'error'); }
+        for (const [pw, n] of counts) if (n) found.push(...byPw.get(pw));
+        $('pwnedSect').innerHTML = sect('🚨', 'Exposed passwords', 'Found in known data breaches. Change these first.', found, (e) => `Seen ${counts.get(f2(e).password).toLocaleString()} times in breaches`);
+        if (found.length) $('pwnedSect').querySelector('details').open = true;
+      }
+    };
+  }
+
+  // ------------------------------------------------------- import / export
+  async function confirmMaster(why) {
+    const k = await ask({ title: 'Confirm it’s you', message: why, input: 'password', ok: 'Continue' });
+    if (!k) return false;
+    try { const kek = await deriveKek(k, unb64(meta.salt), meta.iter); await open(kek, meta.wrapped); return true; } catch (_) { wd.ui.toast('Wrong master key', 'error'); return false; }
+  }
+  function exportDialog() {
+    openModal(`
+      <h2>Export vault</h2>
+      <div class="wd-stack" id="xFmt">
+        <label class="opt"><input type="radio" name="fmt" value="wdvault" checked><span><b>Encrypted backup (.wdvault)</b><br><span class="wd-small wd-muted">Everything, including links and PINs. Restore it here with your master key.</span></span></label>
+        <label class="opt"><input type="radio" name="fmt" value="bwenc"><span><b>Bitwarden JSON, password protected</b><br><span class="wd-small wd-muted">Bitwarden and many other managers can import it. You choose a file password.</span></span></label>
+        <label class="opt"><input type="radio" name="fmt" value="bwjson"><span><b>Bitwarden JSON, not encrypted</b><br><span class="wd-small wd-muted">⚠ Anyone who gets the file can read every password.</span></span></label>
+        <label class="opt"><input type="radio" name="fmt" value="csv"><span><b>CSV, not encrypted</b><br><span class="wd-small wd-muted">⚠ Logins and notes only. Works with browsers and spreadsheets.</span></span></label>
+      </div>
+      <div id="xPw" hidden style="margin-top:10px">
+        <input class="wd-input" type="password" id="xP1" placeholder="File password" style="margin-bottom:6px">
+        <input class="wd-input" type="password" id="xP2" placeholder="Repeat file password">
+      </div>
+      <div class="err" id="xErr"></div>
+      <div class="actions"><button type="button" class="wd-btn wd-btn-ghost" data-cancel>Cancel</button><button type="button" class="wd-btn wd-btn-primary" id="xGo">Export</button></div>`);
+    $('sheet').onsubmit = null;
+    $('sheet').oninput = null;
+    $('sheet').onchange = () => { $('xPw').hidden = $('sheet').querySelector('[name=fmt]:checked').value !== 'bwenc'; };
+    $('sheet').onclick = async (ev) => {
+      if (ev.target.closest('[data-cancel]')) return closeModal();
+      if (!ev.target.closest('#xGo')) return;
+      const fmt = $('sheet').querySelector('[name=fmt]:checked').value;
+      const p1 = $('xP1').value;
+      if (fmt === 'bwenc') {
+        if (p1.length < 8) return ($('xErr').textContent = 'Use a file password of at least 8 characters.');
+        if (p1 !== $('xP2').value) return ($('xErr').textContent = 'The two file passwords do not match.');
+      }
+      if (fmt === 'wdvault') { closeModal(); return exportBackup(); }
+      if (!(await confirmMaster('Enter your master key to export your vault.'))) return;
+      const day = new Date().toISOString().slice(0, 10);
+      const live = alive();
+      try {
+        let saved;
+        if (fmt === 'csv') saved = await wd.files.save({ name: `vault-export-${day}.csv`, text: VK.toCsvBitwarden(live) });
+        else {
+          const plain = VK.toBitwarden(live);
+          const out = fmt === 'bwenc' ? await VK.encryptBitwarden(plain, p1) : plain;
+          saved = await wd.files.save({ name: `vault-export-${day}${fmt === 'bwenc' ? '-protected' : ''}.json`, text: JSON.stringify(out, null, 2) });
+        }
+        wd.ui.toast('Exported: ' + saved.name, 'ok');
+        wd.files.reveal(saved.path).catch(() => {});
+      } catch (e) { wd.ui.toast('Export failed: ' + e.message, 'error'); }
+    };
+  }
+
+  /** Brings an imported entry in line with this vault's entry types. */
+  function fit(e) {
+    const t = TYPES[e.type] ? e.type : 'note';
+    const keep = new Set(TYPES[t].fields.map(([k]) => k));
+    const custom = [...(e.custom || [])];
+    const fields = {};
+    for (const [k, v] of Object.entries(e.fields || {})) {
+      if (!v) continue;
+      if (keep.has(k)) fields[k] = v;
+      else custom.push({ label: k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()), value: v, secret: false });
+    }
+    return { type: t, title: e.title || 'Untitled', fields, custom, notes: e.notes || '', links: [], fav: !!e.fav, folder: e.folder || '', history: e.history || [], created: e.created || Date.now(), pwChanged: e.history?.length ? e.history[0].date : e.created || Date.now(), ...(e.deleted ? { deleted: e.deleted } : {}) };
+  }
+  const sig = (e) => JSON.stringify([e.type, e.title, f2(e).username || '', f2(e).password || '', f2(e).number || '', f2(e).account || '', e.notes || '']);
+
+  async function importAny() {
+    let file;
+    try { [file] = await wd.files.pick({ extensions: ['wdvault', 'json', 'csv'] }); } catch (e) { return wd.ui.toast(e.message, 'error'); }
+    if (!file) return;
+    try {
+      const text = await (await fetch(file.url)).text();
+      let entries;
+      if (/\.csv$/i.test(file.name)) entries = VK.fromCsv(text);
+      else {
+        const json = JSON.parse(text);
+        if (json.format === 'webdeck-password-vault') return restoreBackup(json, file.name);
+        if (json.encrypted) {
+          if (!json.passwordProtected) throw new Error('This Bitwarden export is locked to a Bitwarden account. In Bitwarden, export again and choose “Password protected”, or export unencrypted JSON.');
+          const pw = await ask({ title: 'File password', message: `“${file.name}” is password protected. Enter the password chosen when it was exported.`, input: 'password', ok: 'Open' });
+          if (!pw) return;
+          entries = VK.fromBitwarden(await VK.decryptBitwarden(json, pw));
+        } else if (Array.isArray(json.items)) entries = VK.fromBitwarden(json);
+        else throw new Error('This file is not a vault export this app knows.');
+      }
+      const have = new Set(alive().map(sig));
+      let added = 0, dup = 0;
+      for (const raw of entries) {
+        const e = fit(raw);
+        if (have.has(sig(e))) { dup++; continue; }
+        have.add(sig(e));
+        await persist(e);
+        added++;
+      }
+      closeModal();
+      render();
+      wd.ui.toast(`Imported ${added} entr${added === 1 ? 'y' : 'ies'}${dup ? ` · ${dup} already here` : ''}`, 'ok');
+    } catch (e) {
+      wd.ui.toast('Import failed: ' + e.message, 'error');
+    }
+  }
+
   // --------------------------------------------------------------- settings
   function settingsDialog() {
     openModal(`
@@ -740,9 +1053,9 @@
           <button class="wd-btn wd-btn-sm" id="sChange">Change key</button>
         </div>
         <div class="wd-card" style="padding:12px">
-          <h3 style="margin-bottom:4px">Backup</h3>
-          <p class="wd-small wd-muted" style="margin-bottom:8px">The backup file stays encrypted. Restoring it needs the master key that was in use when it was made.</p>
-          <div class="wd-row"><button class="wd-btn wd-btn-sm" id="sExport">⬇ Export backup</button><button class="wd-btn wd-btn-sm" id="sImport">⬆ Restore from backup</button></div>
+          <h3 style="margin-bottom:4px">Import & export</h3>
+          <p class="wd-small wd-muted" style="margin-bottom:8px">Import from Bitwarden (JSON, password-protected JSON or CSV), from browsers and from other password managers' CSV files, or restore a .wdvault backup. Export an encrypted backup or a Bitwarden-compatible file.</p>
+          <div class="wd-row"><button class="wd-btn wd-btn-sm" id="sExport">⬇ Export…</button><button class="wd-btn wd-btn-sm" id="sImport">⬆ Import…</button></div>
         </div>
       </div>
       <div class="actions"><button class="wd-btn wd-btn-primary" data-cancel>Done</button></div>`);
@@ -763,8 +1076,8 @@
       const kb = ev.target.closest('#sKind button');
       if (kb) { newKind = kb.dataset.kind; for (const x of $('sKind').children) x.classList.toggle('on', x === kb); return; }
       if (ev.target.closest('#sChange')) return changeKey(newKind);
-      if (ev.target.closest('#sExport')) return exportBackup();
-      if (ev.target.closest('#sImport')) return importBackup();
+      if (ev.target.closest('#sExport')) return exportDialog();
+      if (ev.target.closest('#sImport')) return importAny();
     };
   }
 
@@ -799,13 +1112,10 @@
     }
   }
 
-  async function importBackup() {
+  async function restoreBackup(backup, fileName) {
     try {
-      const [file] = await wd.files.pick({ extensions: ['wdvault', 'json'] });
-      if (!file) return;
-      const backup = await (await fetch(file.url)).json();
       if (backup.format !== 'webdeck-password-vault' || !backup.meta) throw new Error('Not a Password Vault backup');
-      const key = await ask({ title: 'Restore backup', message: `Enter the master key that was in use when “${file.name}” was made.`, input: 'password', ok: 'Restore' });
+      const key = await ask({ title: 'Restore backup', message: `Enter the master key that was in use when “${fileName}” was made.`, input: 'password', ok: 'Restore' });
       if (!key) return;
       let bkKey;
       try {
@@ -843,6 +1153,7 @@
     meta = await wd.kv.get('meta', null);
     bioEnabled = !!(await wd.kv.get('bio', false)) && bioAvailable;
     autolockMin = await wd.kv.get('autolock', 5);
+    genOpts = Object.assign(genOpts, await wd.kv.get('gen', {}));
     if (!meta) {
       $('setupBioWrap').hidden = !bioAvailable;
       show('setup');

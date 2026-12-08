@@ -286,11 +286,11 @@
     const ticks = [y0 + pad, (y0 + y1) / 2, y1 - pad];
     const date = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     return `<svg id="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Price history chart">
-      <defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#388bfd" stop-opacity=".35"/><stop offset="1" stop-color="#388bfd" stop-opacity="0"/></linearGradient></defs>
+      <defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff6b2c" stop-opacity=".35"/><stop offset="1" stop-color="#ff6b2c" stop-opacity="0"/></linearGradient></defs>
       ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#30363d" stroke-dasharray="3 4"/><text x="${L - 8}" y="${Y(t) + 4}" text-anchor="end">${esc(fmt(t, currency))}</text>`).join('')}
       <path d="${area}" fill="url(#g)"/>
-      <path d="${d}" fill="none" stroke="#388bfd" stroke-width="2"/>
-      ${pts.map((p) => `<circle cx="${X(Date.parse(p.at))}" cy="${Y(p.price)}" r="3" fill="#388bfd"><title>${esc(fmt(p.price, currency))} · ${new Date(p.at).toLocaleString()}</title></circle>`).join('')}
+      <path d="${d}" fill="none" stroke="#ff6b2c" stroke-width="2"/>
+      ${pts.map((p) => `<circle cx="${X(Date.parse(p.at))}" cy="${Y(p.price)}" r="3" fill="#ff6b2c"><title>${esc(fmt(p.price, currency))} · ${new Date(p.at).toLocaleString()}</title></circle>`).join('')}
       <text x="${L}" y="${H - 6}">${date(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${date(x1)}</text>
     </svg>`;
   }

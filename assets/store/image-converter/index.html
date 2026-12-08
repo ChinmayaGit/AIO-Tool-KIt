@@ -16,6 +16,97 @@
     .thumb .meta { padding: 8px 10px; font-size: 12px; }
     .thumb .x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
     .thumb .state { margin-top: 4px; }
+    .fit-wrap { margin-top: 10px; }
+    .thumb.active { border-color: var(--wd-accent); box-shadow: 0 0 0 1px var(--wd-accent); }
+    .thumb .pic { cursor: pointer; }
+    .thumb .chk { position: absolute; top: 6px; left: 6px; width: 24px; height: 24px; border-radius: 6px; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .thumb .chk input { margin: 0; width: 15px; height: 15px; cursor: pointer; }
+    .thumb.sel .pic::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--wd-accent) 18%, transparent); pointer-events: none; }
+    .thumb .links { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+    [hidden] { display: none !important; }
+    .preview { display: flex; flex-direction: column; gap: 10px; }
+    .pv-head { display: flex; align-items: center; gap: 10px; }
+    .pv-name { flex: 1; font-weight: 600; }
+    .pv-stage { border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 160px; max-height: 60vh;
+      background: repeating-conic-gradient(#1a2029 0% 25%, #121820 0% 50%) 0 0 / 20px 20px; }
+    .pv-stage img, .pv-stage canvas { max-width: 100%; max-height: 60vh; object-fit: contain; display: block; }
+    .pv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--wd-border); background: var(--wd-surface-2); color: var(--wd-text); cursor: pointer; }
+    .chip.on { background: var(--wd-accent); border-color: var(--wd-accent); color: #fff; }
+    .pv-info b { color: var(--wd-text); }
+    .pv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .wd-drop.compact { padding: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+    .wd-drop.compact .drop-icon { font-size: 18px; }
+    .wd-drop .drop-icon { font-size: 28px; }
+    .wd-drop:not(.compact) .drop-text { margin: 6px 0 12px; }
+    .list-bar { flex-wrap: wrap; gap: 8px; }
+    .selbar { flex-wrap: wrap; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--wd-surface); border: 1px solid var(--wd-accent); }
+    .thumb .out { margin-top: 4px; white-space: nowrap; }
+    .thumb .out b { color: var(--wd-text); }
+    .tog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .tog-head .wd-label { margin: 0; }
+    .tog-off { display: none; }
+    .opt.off .tog-body { display: none; }
+    .opt.off .tog-off { display: block; }
+    .switch { position: relative; display: inline-block; width: 36px; height: 20px; flex: none; cursor: pointer; }
+    .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .switch span { position: absolute; inset: 0; border-radius: 20px; background: var(--wd-surface-2); border: 1px solid var(--wd-border); transition: background .15s; }
+    .switch span::before { content: ""; position: absolute; width: 14px; height: 14px; left: 2px; top: 2px; border-radius: 50%; background: var(--wd-muted); transition: transform .15s, background .15s; }
+    .switch input:checked + span { background: var(--wd-accent); border-color: var(--wd-accent); }
+    .switch input:checked + span::before { transform: translateX(16px); background: #fff; }
+    .switch input:focus-visible + span { outline: 2px solid var(--wd-accent); outline-offset: 2px; }
+    /* ---- tabs & single editor ---- */
+    .mode-tabs { margin-bottom: 18px; }
+    .se-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+    @media (max-width: 900px) { .se-layout { grid-template-columns: minmax(0, 1fr); } }
+    .se-layout > * { min-width: 0; }
+    .se-side .wd-tabs { flex-wrap: wrap; overflow: visible; }
+    .se-stagecard { padding: 12px; }
+    .se-stage { position: relative; min-height: 320px; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: rgba(0,0,0,.25); overflow: hidden; touch-action: none; user-select: none; padding: 12px; }
+    .se-stage.wd-over { outline: 2px dashed var(--wd-accent); outline-offset: -8px; }
+    .se-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 70px 20px; color: var(--wd-muted); text-align: center; }
+    .se-empty .drop-icon { font-size: 40px; }
+    .checker { background: repeating-conic-gradient(#2b2724 0% 25%, #1d1a18 0% 50%) 0 0 / 18px 18px; }
+    .se-canvas { display: block; }
+    .se-cropwrap { position: relative; }
+    .se-crop { position: absolute; box-shadow: 0 0 0 9999px rgba(0,0,0,.58); outline: 1.5px solid #fff; cursor: move; }
+    .se-cropwrap { overflow: hidden; }
+    .se-grid { position: absolute; inset: 0; pointer-events: none; background:
+      linear-gradient(to right, transparent 33.1%, rgba(255,255,255,.35) 33.3%, transparent 33.5%, transparent 66.5%, rgba(255,255,255,.35) 66.7%, transparent 66.9%),
+      linear-gradient(to bottom, transparent 33.1%, rgba(255,255,255,.35) 33.3%, transparent 33.5%, transparent 66.5%, rgba(255,255,255,.35) 66.7%, transparent 66.9%); }
+    .se-crop .h { position: absolute; width: 14px; height: 14px; background: #fff; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.5); transform: translate(-50%, -50%); }
+    .h-nw { left: 0; top: 0; cursor: nwse-resize; } .h-n { left: 50%; top: 0; cursor: ns-resize; } .h-ne { left: 100%; top: 0; cursor: nesw-resize; }
+    .h-e { left: 100%; top: 50%; cursor: ew-resize; } .h-se { left: 100%; top: 100%; cursor: nwse-resize; } .h-s { left: 50%; top: 100%; cursor: ns-resize; }
+    .h-sw { left: 0; top: 100%; cursor: nesw-resize; } .h-w { left: 0; top: 50%; cursor: ew-resize; }
+    .se-cropsize { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font: 600 11px var(--wd-font); background: rgba(0,0,0,.6); color: #fff; padding: 2px 8px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
+    .se-compare { position: relative; cursor: ew-resize; }
+    .se-compare .se-after { position: absolute; inset: 0; }
+    .se-bar { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; transform: translateX(-1px); pointer-events: none; box-shadow: 0 0 6px rgba(0,0,0,.6); }
+    .se-bar span { position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+    .se-bar span::before { content: "‹ ›"; position: absolute; inset: 0; display: grid; place-items: center; color: #111; font: 700 13px var(--wd-font); }
+    .se-tag { position: absolute; top: 8px; font: 600 11px var(--wd-font); background: rgba(0,0,0,.6); color: #fff; padding: 2px 8px; border-radius: 999px; pointer-events: none; }
+    .se-tag.l { left: 8px; } .se-tag.r { right: 8px; }
+    .se-brushcanvas { cursor: none; }
+    .se-ring { position: absolute; border: 1.5px solid #fff; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+    .se-status { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--wd-muted); margin-top: 10px; padding: 0 4px; }
+    .se-status b { color: var(--wd-text); }
+    .se-good { color: var(--wd-green); font-weight: 600; } .se-bad { color: var(--wd-amber); font-weight: 600; }
+    .se-side .wd-tabs { display: flex; width: 100%; }
+    .se-side .wd-tabs .wd-tab { flex: 1 1 auto; padding: 7px 8px; font-size: 12px; }
+    .se-seg { display: flex; width: 100%; } .se-seg .wd-tab { flex: 1; }
+    #sePanel { margin-top: 16px; }
+    .se-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .wd-btn.on { background: #fff; color: #111; border-color: #fff; }
+    .se-color { width: 100%; height: 36px; margin-top: 8px; border-radius: 10px; border: 1px solid var(--wd-glass-border); background: transparent; }
+    .se-kv { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding: 5px 0; border-bottom: 1px solid var(--wd-glass-border); }
+    .se-kv span:first-child { color: var(--wd-muted); } .se-kv span:last-child { text-align: right; overflow-wrap: anywhere; }
+    .se-meta { border: 1px solid var(--wd-glass-border); border-radius: 12px; padding: 8px 10px; margin-top: 8px; font-size: 12px; }
+    .se-swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .se-swatch { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; background: rgba(255,255,255,.05); border: 1px solid var(--wd-glass-border); border-radius: 12px; padding: 6px; color: var(--wd-text); cursor: pointer; }
+    .se-swatch span { grid-row: span 2; width: 34px; height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,.15); }
+    .se-swatch b { font: 600 12px var(--wd-mono); } .se-swatch small { font-size: 10.5px; color: var(--wd-muted); }
+    .se-swatch:hover { border-color: rgba(255,255,255,.25); }
+    .se-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -24,44 +115,214 @@
       <div class="wd-icon">🖼️</div>
       <div>
         <h1>Image Converter</h1>
-        <div class="wd-sub">JPEG · PNG · WebP · resize · batch · offline</div>
+        <div class="wd-sub">Edit, crop, remove backgrounds, resize, compress and convert · everything stays on this device</div>
       </div>
       <div class="wd-spacer"></div>
       <button class="wd-btn" id="openFolder">Open output folder</button>
     </div>
 
-    <div class="layout">
+    <div class="wd-tabs mode-tabs" role="tablist">
+      <button class="wd-tab" role="tab" data-mode="single" aria-selected="true">Single image</button>
+      <button class="wd-tab" role="tab" data-mode="batch" aria-selected="false">Multiple images</button>
+    </div>
+
+    <div id="singleView" class="se-layout">
+      <div class="wd-card se-stagecard">
+        <div class="se-stage" id="seStage"></div>
+        <div class="se-status" id="seStatus"></div>
+      </div>
+      <div class="wd-card se-side">
+        <div class="wd-tabs" id="seTabs" role="tablist"></div>
+        <div id="sePanel"></div>
+        <div class="se-actions" style="margin-top:18px">
+          <button class="wd-btn wd-btn-primary" id="seSave" hidden>Save image</button>
+          <button class="wd-btn" id="seOpen" hidden>Open another</button>
+          <button class="wd-btn wd-btn-ghost" id="seClose" hidden>Close</button>
+        </div>
+        <div id="seResult" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <div class="layout" id="batchView" hidden>
       <div class="wd-card">
         <div class="opt">
-          <label class="wd-label" for="format">Convert to</label>
-          <select class="wd-select" id="format">
-            <option value="image/jpeg">JPEG (.jpg)</option>
-            <option value="image/png">PNG (.png)</option>
-            <option value="image/webp">WebP (.webp)</option>
-          </select>
-          <div id="webpNote" class="wd-small wd-muted" style="margin-top:6px" hidden></div>
-        </div>
-        <div class="opt" id="qualityRow">
-          <label class="wd-label" for="quality">Quality: <span id="qualityVal">85</span>%</label>
-          <input type="range" id="quality" min="10" max="100" value="85">
+          <div class="tog-head">
+            <label class="wd-label" for="useFormat">Convert to</label>
+            <label class="switch" title="Off: keep each image's original format"><input type="checkbox" id="useFormat" checked><span></span></label>
+          </div>
+          <div class="tog-body" id="formatBody">
+            <select class="wd-select" id="format">
+              <option value="image/jpeg">JPEG (.jpg)</option>
+              <option value="image/png">PNG (.png)</option>
+              <option value="image/webp">WebP (.webp)</option>
+              <option value="image/avif">AVIF (.avif)</option>
+              <option value="image/svg+xml">SVG (.svg): picture inside an SVG</option>
+            </select>
+            <div id="svgNote" class="wd-small wd-muted" style="margin-top:6px" hidden>The picture is stored as PNG inside the SVG; it isn’t turned into vector shapes.</div>
+            <div id="webpNote" class="wd-small wd-muted" style="margin-top:6px" hidden></div>
+          </div>
+          <div class="tog-off wd-small wd-muted">Keeps the original format</div>
         </div>
         <div class="opt">
-          <label class="wd-label" for="resize">Resize</label>
-          <select class="wd-select" id="resize">
-            <option value="none">Keep original size</option>
-            <option value="max">Fit within max size</option>
-            <option value="percent">Scale by percent</option>
-          </select>
+          <div class="tog-head">
+            <label class="wd-label" for="useQuality">Quality</label>
+            <label class="switch"><input type="checkbox" id="useQuality" checked><span></span></label>
+          </div>
+          <div class="tog-body" id="qualityBody">
+            <select class="wd-select" id="qMode">
+              <option value="quality">Set quality</option>
+              <option value="target">Target file size</option>
+            </select>
+            <div id="qPctRow" style="margin-top:10px">
+              <label class="wd-label" for="quality"><span id="qualityVal">85</span>%</label>
+              <input type="range" id="quality" min="10" max="100" value="85" style="width:100%">
+            </div>
+            <div id="qTargetRow" style="margin-top:10px" hidden>
+              <div class="wd-row">
+                <input class="wd-input wd-grow" id="targetSize" type="number" min="1" step="any" value="200" aria-label="Target size">
+                <select class="wd-select" id="targetUnit" style="width:84px" aria-label="Unit"><option value="1024">KB</option><option value="1048576">MB</option></select>
+              </div>
+              <div class="wd-small wd-muted" style="margin-top:6px">Each file gets the best quality that fits. If even the lowest quality is too big, the image is made smaller.</div>
+            </div>
+            <div id="pngNote" class="wd-small wd-muted" hidden>PNG is lossless: quality has no effect, and a target size is reached only by making the image smaller.</div>
+          </div>
+          <div class="tog-off wd-small wd-muted">Uses the default quality</div>
         </div>
-        <div class="opt" id="maxRow" hidden>
-          <div class="wd-row">
-            <div class="wd-grow"><label class="wd-label" for="maxW">Max width</label><input class="wd-input" id="maxW" type="number" min="1" value="1920"></div>
-            <div class="wd-grow"><label class="wd-label" for="maxH">Max height</label><input class="wd-input" id="maxH" type="number" min="1" value="1920"></div>
+        <div class="opt">
+          <div class="tog-head">
+            <label class="wd-label" for="useResize">Resize</label>
+            <label class="switch"><input type="checkbox" id="useResize"><span></span></label>
+          </div>
+          <div class="tog-body" id="resizeBody">
+            <select class="wd-select" id="resize">
+              <option value="exact">Exact size (width × height)</option>
+              <option value="percent">Scale by percent</option>
+            </select>
+            <div id="exactRow" style="margin-top:10px" hidden>
+              <select class="wd-select" id="preset" style="margin-bottom:10px" aria-label="Size preset"><option value="">Size presets…</option></select>
+              <div class="wd-row">
+                <div class="wd-grow"><label class="wd-label" for="exactW">Width</label><input class="wd-input" id="exactW" type="number" min="1" max="16384" value="800"></div>
+                <div class="wd-grow"><label class="wd-label" for="exactH">Height</label><input class="wd-input" id="exactH" type="number" min="1" max="16384" value="800"></div>
+              </div>
+              <div class="fit-wrap">
+              <label class="wd-label" for="fitResize">Crop / fit</label>
+              <select class="wd-select fit-select" id="fitResize">
+                <option value="crop">Crop: fill the frame, trim edges</option>
+                <option value="fitHeight">Fit height: full height, sides trimmed or padded</option>
+                <option value="fitWidth">Fit width: full width, top/bottom trimmed or padded</option>
+                <option value="pad">Fit inside: whole image, add borders</option>
+                <option value="stretch">Squeeze: whole image, stretched to the size</option>
+              </select>
+              <div class="wd-small wd-muted fit-hint" style="margin-top:6px"></div>
+            </div>
+            </div>
+            <div id="pctRow" style="margin-top:10px" hidden>
+              <label class="wd-label" for="pct">Scale: <span id="pctVal">50</span>%</label>
+              <input type="range" id="pct" min="5" max="200" value="50" style="width:100%">
+            </div>
           </div>
         </div>
-        <div class="opt" id="pctRow" hidden>
-          <label class="wd-label" for="pct">Scale: <span id="pctVal">50</span>%</label>
-          <input type="range" id="pct" min="5" max="200" value="50">
+        <div class="opt">
+          <div class="tog-head">
+            <label class="wd-label" for="usePixel">Frame size</label>
+            <label class="switch"><input type="checkbox" id="usePixel"><span></span></label>
+          </div>
+          <div class="tog-body" id="pixelBody">
+            <select class="wd-select" id="pixel">
+              <option value="144">144p (256 × 144)</option>
+              <option value="240">240p (426 × 240)</option>
+              <option value="360">360p (640 × 360)</option>
+              <option value="480">480p (854 × 480)</option>
+              <option value="720">720p HD (1280 × 720)</option>
+              <option value="1080" selected>1080p Full HD (1920 × 1080)</option>
+              <option value="1440">1440p 2K (2560 × 1440)</option>
+              <option value="2160">2160p 4K (3840 × 2160)</option>
+              <option value="4320">4320p 8K (7680 × 4320)</option>
+              <option value="all">All sizes (one file each, 144p – 8K)</option>
+            </select>
+            <div class="wd-small wd-muted" style="margin-top:6px">16:9 by default; portrait images get the tall version (e.g. 1080 × 1920). Turn on Aspect ratio to use another shape.</div>
+            <div class="fit-wrap">
+              <label class="wd-label" for="fitFrame">Crop / fit</label>
+              <select class="wd-select fit-select" id="fitFrame">
+                <option value="crop">Crop: fill the frame, trim edges</option>
+                <option value="fitHeight">Fit height: full height, sides trimmed or padded</option>
+                <option value="fitWidth">Fit width: full width, top/bottom trimmed or padded</option>
+                <option value="pad">Fit inside: whole image, add borders</option>
+                <option value="stretch">Squeeze: whole image, stretched to the size</option>
+              </select>
+              <div class="wd-small wd-muted fit-hint" style="margin-top:6px"></div>
+            </div>
+          </div>
+        </div>
+        <div class="opt">
+          <div class="tog-head">
+            <label class="wd-label" for="useAspect">Aspect ratio</label>
+            <label class="switch"><input type="checkbox" id="useAspect"><span></span></label>
+          </div>
+          <div class="tog-body" id="aspectBody">
+            <select class="wd-select" id="aspect">
+              <option value="1:1">1:1 Square</option>
+              <option value="4:3">4:3</option>
+              <option value="3:4">3:4</option>
+              <option value="16:9">16:9 Wide</option>
+              <option value="9:16">9:16 Story</option>
+              <option value="3:2">3:2</option>
+              <option value="2:3">2:3</option>
+              <option value="4:5">4:5 Portrait</option>
+              <option value="21:9">21:9 Ultrawide</option>
+            </select>
+            <div class="fit-wrap" id="fitAspectWrap">
+              <label class="wd-label" for="fitAspect">Crop / fit</label>
+              <select class="wd-select fit-select" id="fitAspect">
+                <option value="crop">Crop: fill the frame, trim edges</option>
+                <option value="fitHeight">Fit height: full height, sides trimmed or padded</option>
+                <option value="fitWidth">Fit width: full width, top/bottom trimmed or padded</option>
+                <option value="pad">Fit inside: whole image, add borders</option>
+                <option value="stretch">Squeeze: whole image, stretched to the size</option>
+              </select>
+              <div class="wd-small wd-muted fit-hint" style="margin-top:6px"></div>
+            </div>
+          </div>
+        </div>
+        <div class="opt">
+          <div class="tog-head">
+            <label class="wd-label" for="useRotate">Rotate / flip</label>
+            <label class="switch"><input type="checkbox" id="useRotate"><span></span></label>
+          </div>
+          <div class="tog-body" id="rotateBody">
+            <select class="wd-select" id="rotate">
+              <option value="0">No rotation</option>
+              <option value="90">Rotate 90° right</option>
+              <option value="180">Rotate 180°</option>
+              <option value="270">Rotate 90° left</option>
+            </select>
+            <label class="wd-row wd-small" style="margin-top:8px"><input type="checkbox" id="flipH"> Mirror (left ↔ right)</label>
+            <label class="wd-row wd-small" style="margin-top:4px"><input type="checkbox" id="flipV"> Flip (upside down)</label>
+            <label class="wd-label" for="angle" style="margin-top:10px">Straighten: <span id="angleVal">0</span>°</label>
+            <input type="range" id="angle" min="-45" max="45" step="0.5" value="0" style="width:100%">
+            <div class="wd-small wd-muted">Tilted images are trimmed so no empty corners show.</div>
+          </div>
+        </div>
+        <div class="opt">
+          <div class="tog-head">
+            <label class="wd-label" for="useCutout">Remove background</label>
+            <label class="switch"><input type="checkbox" id="useCutout"><span></span></label>
+          </div>
+          <div class="tog-body" id="cutoutBody">
+            <select class="wd-select" id="cutoutMode">
+              <option value="auto">Auto (best of both models)</option>
+              <option value="general">Objects, products, animals</option>
+              <option value="portrait">People / portraits</option>
+            </select>
+            <label class="wd-label" for="cutFill" style="margin-top:10px">New background</label>
+            <select class="wd-select" id="cutFill">
+              <option value="transparent">Transparent</option>
+              <option value="color">Colour</option>
+              <option value="blur">Blurred original</option>
+            </select>
+            <input type="color" id="cutColor" value="#ffffff" class="se-color" aria-label="Background colour">
+            <div class="wd-small wd-muted" style="margin-top:6px">Runs on this device. Use PNG, WebP or AVIF to keep the transparency; JPEG gets the background colour below.</div>
+          </div>
         </div>
         <div class="opt" id="bgRow">
           <label class="wd-label" for="bg">Background for transparent areas</label>
@@ -69,6 +330,12 @@
         </div>
         <div class="opt">
           <label class="wd-row wd-small"><input type="checkbox" id="subfolder" checked> Save into a dated subfolder</label>
+          <label class="wd-row wd-small" style="margin-top:6px"><input type="checkbox" id="autoSave"> Save automatically after converting</label>
+        </div>
+        <div class="opt">
+          <label class="wd-label">Hidden data (EXIF, GPS location, camera details)</label>
+          <div class="wd-small wd-muted">Converted images never keep it. To keep the exact pixels and only strip the hidden data, use:</div>
+          <button class="wd-btn wd-btn-sm" id="cleanAll" style="margin-top:8px;width:100%" disabled>Remove hidden data only</button>
         </div>
         <div class="opt">
           <button class="wd-btn wd-btn-primary" id="convert" style="width:100%" disabled>Convert</button>
@@ -76,20 +343,51 @@
       </div>
 
       <div class="wd-stack">
+        <div class="wd-card preview" id="previewCard" hidden>
+          <div class="pv-head">
+            <div class="wd-ellipsis pv-name" id="pvName"></div>
+            <span id="pvBadge"></span>
+            <button class="wd-btn wd-btn-sm wd-btn-ghost" data-act="close" title="Close preview">✕</button>
+          </div>
+          <div class="pv-stage">
+            <img id="pvImg" alt="Preview" hidden>
+            <canvas id="pvCanvas" hidden></canvas>
+          </div>
+          <div class="pv-chips" id="pvChips" hidden></div>
+          <div class="wd-small wd-muted pv-info" id="pvInfo"></div>
+          <div class="pv-actions" id="pvActions"></div>
+        </div>
+
         <div class="wd-drop" id="drop">
-          <div style="font-size:28px">⬇️</div>
-          <div style="margin:6px 0 12px">Drop images here or</div>
+          <div class="drop-icon">⬇️</div>
+          <div class="drop-text">Drop images here or</div>
           <button class="wd-btn wd-btn-primary" id="pick">Choose images</button>
         </div>
-        <div class="wd-row">
+        <div class="wd-row list-bar">
           <div class="wd-muted wd-small" id="summary"></div>
           <div class="wd-spacer"></div>
+          <button class="wd-btn wd-btn-sm wd-btn-ghost" id="selectAll" hidden>Select all</button>
+          <button class="wd-btn wd-btn-sm" id="downloadAll" hidden>Download all</button>
+          <button class="wd-btn wd-btn-sm" id="zipAll" hidden title="Save every converted image in one .zip file">Download as ZIP</button>
           <button class="wd-btn wd-btn-sm wd-btn-ghost" id="clear" hidden>Clear all</button>
         </div>
+        <div class="wd-row selbar" id="selbar" hidden>
+          <b class="wd-small" id="selCount"></b>
+          <div class="wd-spacer"></div>
+          <button class="wd-btn wd-btn-sm" data-bulk="reedit">Re-edit</button>
+          <button class="wd-btn wd-btn-sm" data-bulk="download">Download</button>
+          <button class="wd-btn wd-btn-sm" data-bulk="remove">Remove</button>
+          <button class="wd-btn wd-btn-sm wd-btn-ghost" data-bulk="none">Deselect</button>
+        </div>
+        <div class="wd-small wd-muted" id="selHint">Tick images to edit several at once: Convert uses the current settings on every ticked image.</div>
         <div class="thumbs" id="thumbs"></div>
       </div>
     </div>
   </div>
+  <script src="/__webdeck/vendor/jszip.min.js"></script>
+  <script src="bg.js"></script>
+  <script src="meta.js"></script>
   <script src="app.js"></script>
+  <script src="single.js"></script>
 </body>
 </html>

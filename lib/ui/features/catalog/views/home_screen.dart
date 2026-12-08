@@ -8,29 +8,24 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../data/models/backend_requirement.dart';
 import '../../../../data/models/installed_app.dart';
 import '../../../core/theme.dart';
-import '../../../../runtime/settings_service.dart';
 import '../../shell/app_launcher.dart';
 import '../../player/views/webview_player_screen.dart';
 import '../view_models/catalog_view_model.dart';
 import '../../store/extension_builder_sheet.dart';
 import 'add_shortcut_dialog.dart';
 import 'app_card.dart';
-import 'install_dialog.dart';
+import 'upload_extension_dialog.dart';
 import 'backend_console_dialog.dart';
 import 'setup_requirement_dialog.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  void _showInstallDialog(BuildContext context, CatalogViewModel viewModel) {
-    showDialog(
-      context: context,
-      barrierDismissible: !viewModel.isInstalling,
-      builder: (ctx) => InstallAppDialog(
-        viewModel: viewModel,
-        onInstalledLaunch: (installedApp) =>
-            _launchApp(context, viewModel, installedApp),
-      ),
+  void _showUploadDialog(BuildContext context, CatalogViewModel viewModel) {
+    showUploadExtensionDialog(
+      context,
+      viewModel,
+      onInstalled: (app) => _launchApp(context, viewModel, app),
     );
   }
 
@@ -264,88 +259,6 @@ class HomeScreen extends StatelessWidget {
     }
   }
 
-  void _onCheckUpdate(
-    BuildContext context,
-    CatalogViewModel viewModel,
-    InstalledApp app,
-  ) async {
-    if (app.isWebShortcut) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Web shortcuts always open the live site, so there is nothing to update.',
-          ),
-        ),
-      );
-      return;
-    }
-    final success = await viewModel.checkAndUpdateApp(app.id);
-    if (context.mounted) {
-      if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${app.name} updated to latest build!'),
-            backgroundColor: WebDeckTheme.accentGreen,
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Update failed: ${viewModel.errorMessage}'),
-            backgroundColor: WebDeckTheme.accentRed,
-          ),
-        );
-      }
-    }
-  }
-
-  void _exportBackup(BuildContext context, CatalogViewModel viewModel) async {
-    try {
-      final destDirPath = await FilePicker.getDirectoryPath();
-      if (destDirPath != null) {
-        final backupFile = await viewModel.exportBackup(Directory(destDirPath));
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Backup exported successfully: ${backupFile.path}'),
-              backgroundColor: WebDeckTheme.accentGreen,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Backup export failed: $e')));
-      }
-    }
-  }
-
-  void _restoreBackup(BuildContext context, CatalogViewModel viewModel) async {
-    try {
-      final result = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: ['zip'],
-      );
-      if (result != null && result.path != null) {
-        final count = await viewModel.restoreBackup(File(result.path!));
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Successfully restored $count apps from backup!'),
-              backgroundColor: WebDeckTheme.accentGreen,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Restore failed: $e')));
-      }
-    }
-  }
-
   void _confirmUninstall(
     BuildContext context,
     CatalogViewModel viewModel,
@@ -384,93 +297,27 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<CatalogViewModel>();
-    final devMode = context.select<SettingsService, bool>(
-      (s) => s.developerMode,
-    );
     final apps = viewModel.filteredApps;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Toolkit'),
-
-        // Row(
-        //   mainAxisSize: MainAxisSize.min,
-        //   children: [
-        //     ClipRRect(
-        //       borderRadius: BorderRadius.circular(8),
-        //       child: Image.asset(
-        //         'assets/icons/app_icon.png',
-        //         width: 32,
-        //         height: 32,
-        //         fit: BoxFit.cover,
-        //         errorBuilder: (_, _, _) => Container(
-        //           padding: const EdgeInsets.all(6),
-        //           decoration: BoxDecoration(
-        //             color: WebDeckTheme.primary.withValues(alpha: 0.15),
-        //             borderRadius: BorderRadius.circular(8),
-        //             border: Border.all(
-        //               color: WebDeckTheme.primary.withValues(alpha: 0.3),
-        //             ),
-        //           ),
-        //           child: const Icon(
-        //             Icons.rocket_launch,
-        //             color: WebDeckTheme.primary,
-        //             size: 18,
-        //           ),
-        //         ),
-        //       ),
-        //     ),
-        //     const SizedBox(width: 10),
-        //     const Text('Toolkit'),
-        //   ],
-        // ),
+        toolbarHeight: 72,
+        titleSpacing: 20,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(WebDeckTheme.appName),
+            Text(
+              'Your apps · ${viewModel.apps.length} installed',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: WebDeckTheme.textSecondary),
+            ),
+          ],
+        ),
         actions: [
           _FilterMenu(viewModel: viewModel),
-          // Backup & Restore Popup Menu
-          PopupMenuButton<String>(
-            tooltip: 'Backup & Restore',
-            icon: const Icon(Icons.backup_rounded, size: 20),
-            color: WebDeckTheme.surface,
-            onSelected: (val) {
-              if (val == 'export') {
-                _exportBackup(context, viewModel);
-              } else if (val == 'restore') {
-                _restoreBackup(context, viewModel);
-              }
-            },
-            itemBuilder: (ctx) => [
-              const PopupMenuItem(
-                value: 'export',
-                child: Row(
-                  children: [
-                    Icon(Icons.file_upload_outlined, size: 18),
-                    SizedBox(width: 8),
-                    Text('Export All Apps Backup (.zip)'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'restore',
-                child: Row(
-                  children: [
-                    Icon(Icons.file_download_outlined, size: 18),
-                    SizedBox(width: 8),
-                    Text('Restore Apps from Backup (.zip)'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (devMode)
-            IconButton(
-              tooltip: 'Quick Demo',
-              onPressed: () => viewModel.installDemoApp(),
-              icon: const Icon(Icons.sports_esports, size: 20),
-            ),
           const SizedBox(width: 4),
           _AddMenu(
-            onStore: () =>
-                context.read<ShellNavigation>().value = ShellNavigation.store,
             onShortcut: () async {
               final app = await showAddWebShortcutDialog(context, viewModel);
               if (app != null && context.mounted) {
@@ -478,7 +325,7 @@ class HomeScreen extends StatelessWidget {
                     .showSnackBar(SnackBar(content: Text('Added ${app.name}')));
               }
             },
-            onWebApp: () => _showInstallDialog(context, viewModel),
+            onUpload: () => _showUploadDialog(context, viewModel),
             onBuild: () => showExtensionBuilder(context),
           ),
           const SizedBox(width: 12),
@@ -492,15 +339,17 @@ class HomeScreen extends StatelessWidget {
               final isNarrow = constraints.maxWidth < 620;
 
               final searchWidget = SizedBox(
-                height: 38,
+                height: 48,
                 child: TextField(
                   onChanged: viewModel.setSearchQuery,
+                  style: const TextStyle(fontSize: 15),
                   decoration: InputDecoration(
-                    hintText: isNarrow
-                        ? 'Search apps...'
-                        : 'Search installed shelf apps...',
-                    prefixIcon: const Icon(Icons.search, size: 18),
+                    hintText: isNarrow ? 'Search your apps' : 'Search your apps…',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
                     contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: WebDeckTheme.glassBorder)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: WebDeckTheme.glassBorder)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: WebDeckTheme.primary, width: 1.5)),
                     suffixIcon: viewModel.searchQuery.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear, size: 16),
@@ -512,13 +361,9 @@ class HomeScreen extends StatelessWidget {
               );
 
               final sortWidget = Container(
-                height: 38,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: WebDeckTheme.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: WebDeckTheme.border),
-                ),
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: WebDeckTheme.glassBox(radius: 999),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<AppSortOption>(
                     value: viewModel.sortOption,
@@ -558,12 +403,9 @@ class HomeScreen extends StatelessWidget {
               );
 
               final viewModeWidget = Container(
-                height: 38,
-                decoration: BoxDecoration(
-                  color: WebDeckTheme.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: WebDeckTheme.border),
-                ),
+                height: 48,
+                padding: const EdgeInsets.all(4),
+                decoration: WebDeckTheme.glassBox(radius: 999),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -589,17 +431,8 @@ class HomeScreen extends StatelessWidget {
                 ),
               );
 
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                decoration: const BoxDecoration(
-                  color: WebDeckTheme.surface,
-                  border: Border(
-                    bottom: BorderSide(color: WebDeckTheme.border),
-                  ),
-                ),
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                 child: isNarrow
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
@@ -652,18 +485,19 @@ class HomeScreen extends StatelessWidget {
       message: tooltip,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          color: isSelected
-              ? WebDeckTheme.primary.withValues(alpha: 0.2)
-              : Colors.transparent,
+        customBorder: const CircleBorder(),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isSelected ? Colors.white : Colors.transparent,
+          ),
           child: Icon(
             icon,
             size: 18,
-            color: isSelected
-                ? WebDeckTheme.primary
-                : WebDeckTheme.textSecondary,
+            color: isSelected ? Colors.black : WebDeckTheme.textSecondary,
           ),
         ),
       ),
@@ -710,7 +544,6 @@ class HomeScreen extends StatelessWidget {
               onOpenBrowser: () =>
                   _openInExternalBrowser(context, viewModel, app),
               onUpdateIcon: () => _onUpdateIcon(context, viewModel, app),
-              onCheckUpdate: () => _onCheckUpdate(context, viewModel, app),
               onBackendConsole: () =>
                   _openBackendConsole(context, viewModel, app),
             );
@@ -731,7 +564,6 @@ class HomeScreen extends StatelessWidget {
     onUninstall: () => _confirmUninstall(context, viewModel, app),
     onOpenBrowser: () => _openInExternalBrowser(context, viewModel, app),
     onUpdateIcon: () => _onUpdateIcon(context, viewModel, app),
-    onCheckUpdate: () => _onCheckUpdate(context, viewModel, app),
     onBackendConsole: () => _openBackendConsole(context, viewModel, app),
   );
 
@@ -1006,7 +838,7 @@ class HomeScreen extends StatelessWidget {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(18),
                             gradient: const LinearGradient(
-                              colors: [Color(0xFF1F6FEB), Color(0xFF8957E5)],
+                              colors: [Color(0xFFD9541F), Color(0xFFF59E0B)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -1151,22 +983,6 @@ class HomeScreen extends StatelessWidget {
                     icon: const Icon(Icons.storefront),
                     label: const Text('Browse the Store'),
                   ),
-                  if (context.watch<SettingsService>().developerMode) ...[
-                    ElevatedButton.icon(
-                      onPressed: () => _showInstallDialog(context, viewModel),
-                      icon: const Icon(Icons.add_link),
-                      label: const Text('Add from GitHub'),
-                    ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: WebDeckTheme.textPrimary,
-                        side: const BorderSide(color: WebDeckTheme.border),
-                      ),
-                      onPressed: () => viewModel.installDemoApp(),
-                      icon: const Icon(Icons.sports_esports),
-                      label: const Text('Try Demo App'),
-                    ),
-                  ],
                 ],
               ),
             ],
@@ -1255,15 +1071,13 @@ class _FilterMenu extends StatelessWidget {
 
 /// "Add" button: get extensions, add a web shortcut, install a web app, or build an extension.
 class _AddMenu extends StatelessWidget {
-  final VoidCallback onStore;
   final VoidCallback onShortcut;
-  final VoidCallback onWebApp;
+  final VoidCallback onUpload;
   final VoidCallback onBuild;
 
   const _AddMenu({
-    required this.onStore,
     required this.onShortcut,
-    required this.onWebApp,
+    required this.onUpload,
     required this.onBuild,
   });
 
@@ -1291,22 +1105,16 @@ class _AddMenu extends StatelessWidget {
       onSelected: (cb) => cb(),
       itemBuilder: (_) => [
         item(
-          onStore,
-          Icons.storefront,
-          'Get extensions',
-          'Browse the Toolkit Store',
-        ),
-        item(
           onShortcut,
           Icons.bookmark_add_outlined,
           'Add web shortcut',
           'Open any website like an app',
         ),
         item(
-          onWebApp,
-          Icons.web_rounded,
-          'Install web app',
-          'From GitHub, a zip or a folder',
+          onUpload,
+          Icons.upload_file,
+          'Upload extension',
+          'Install a .zip or folder with a webdeck.json',
         ),
         item(
           onBuild,

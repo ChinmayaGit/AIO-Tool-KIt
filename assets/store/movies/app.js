@@ -192,7 +192,7 @@
                 <select class="status-select" data-change-status="${esc(m._id)}">
                   <option value="watchlist" ${m.status === 'watchlist' ? 'selected' : ''}>Watchlist</option>
                   <option value="watching" ${m.status === 'watching' ? 'selected' : ''}>Watching</option>
-                  <option value="halfdone" ${m.status === 'halfdone' ? 'selected' : ''}>Half Done</option>
+                  <option value="halfdone" ${m.status === 'halfdone' ? 'selected' : ''}>Midway</option>
                   <option value="watched" ${m.status === 'watched' ? 'selected' : ''}>Watched</option>
                 </select>
                 <div class="wd-spacer"></div>

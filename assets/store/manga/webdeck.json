@@ -1,14 +1,23 @@
 {
   "id": "manga",
   "name": "Manga & Comic Reader",
-  "version": "1.0.0",
-  "description": "Read Manga, Manhwa and Comics offline. Supports CBZ, CBR, ZIP and image directories with Webtoon vertical strip scroll, Single Page, and Double Page Right-to-Left manga modes.",
+  "version": "2.0.0",
+  "description": "Read manga and comics: browse MangaDex with tag filters, your own Komga server, or CBZ files and image folders on this device. Library with categories, new-chapter updates, history, chapter downloads for offline reading, AniList tracking, backup and restore. Reader with right-to-left, left-to-right, vertical and webtoon modes, double pages and per-series settings.",
   "category": "Books",
   "icon": "manga",
   "color": "#F43F5E",
   "permissions": [
-    "files"
+    "net",
+    "files",
+    "notify",
+    "localnet"
   ],
   "essential": false,
-  "author": "WebDeck"
+  "author": "WebDeck",
+  "upstream": {
+    "repo": "komikku-app/komikku",
+    "license": "Apache-2.0",
+    "baseline": "v1.14.2",
+    "uses": "features"
+  }
 }

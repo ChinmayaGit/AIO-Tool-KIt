@@ -32,12 +32,12 @@
   </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:1160px">
+  <div class="wd-app">
     <div class="wd-header">
       <div class="wd-icon" style="background:#E11D48;color:#fff">🎬</div>
       <div>
         <h1>My Movie Library</h1>
-        <div class="wd-sub">Track Watched, Half Done & Watchlist · Streaming Providers · Trailers · Add by SS</div>
+        <div class="wd-sub">Track Watched, Midway & Watchlist · Streaming Providers · Trailers · Add by SS</div>
       </div>
       <div class="wd-spacer"></div>
       <button class="wd-btn wd-btn-primary" id="btnOpenAdd">+ Add Movie</button>
@@ -50,7 +50,7 @@
       <div class="wd-tabs">
         <button class="wd-tab" data-filter="all" aria-selected="true">All (<span id="cntAll">0</span>)</button>
         <button class="wd-tab" data-filter="watching" aria-selected="false">Watching (<span id="cntWatching">0</span>)</button>
-        <button class="wd-tab" data-filter="halfdone" aria-selected="false">Half Done (<span id="cntHalf">0</span>)</button>
+        <button class="wd-tab" data-filter="halfdone" aria-selected="false">Midway (<span id="cntHalf">0</span>)</button>
         <button class="wd-tab" data-filter="watched" aria-selected="false">Watched (<span id="cntWatched">0</span>)</button>
         <button class="wd-tab" data-filter="watchlist" aria-selected="false">Watchlist (<span id="cntWatchlist">0</span>)</button>
         <button class="wd-tab" data-filter="recs" aria-selected="false">✨ Recommended</button>
@@ -102,7 +102,7 @@
             <select class="wd-input" id="mStatus">
               <option value="watchlist">Watchlist</option>
               <option value="watching">Watching</option>
-              <option value="halfdone">Half Done</option>
+              <option value="halfdone">Midway</option>
               <option value="watched">Watched</option>
             </select>
           </label>

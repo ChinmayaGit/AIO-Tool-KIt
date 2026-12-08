@@ -6,7 +6,7 @@ enum AppKind {
   /// A Toolkit extension: static files + webdeck.json, using the runtime SDK.
   extension,
 
-  /// A web project installed from GitHub, a zip or a folder.
+  /// A web project installed from a zip or a folder.
   webApp,
 
   /// A saved website that opens in Toolkit's browser view.

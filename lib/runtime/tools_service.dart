@@ -976,7 +976,7 @@ os.replace(sys.argv[1] + '.tmp', sys.argv[1])
         final ff = rt.installed('ffmpeg') ? '--ffmpeg-location ${_shQuote(rt.binDir)} ' : '';
         prelude.write('yt_dlp() { python3 ${_shQuote(ytdlp)} $js$ff"\$@"; }; ');
       } else {
-        prelude.write('yt_dlp() { echo "yt-dlp is not installed: open Toolkit Settings > Tools, or install Media Downloader" >&2; return 127; }; ');
+        prelude.write('yt_dlp() { echo "yt-dlp is not installed: open AIO Tool Kit Settings > Tools, or install Video Downloader" >&2; return 127; }; ');
       }
       prelude.write('alias yt-dlp=yt_dlp; ');
       exe = '/system/bin/sh';

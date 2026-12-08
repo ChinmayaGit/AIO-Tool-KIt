@@ -1,14 +1,22 @@
 {
   "id": "radio",
-  "name": "Global Radio & Lofi",
-  "version": "1.0.0",
-  "description": "Stream live world radio stations across Lofi, Classical, Jazz, News, Ambient and International music with real-time audio visualizer and sleep timer.",
+  "name": "Radio",
+  "version": "2.0.0",
+  "description": "Internet radio that finds the stream for you: paste a station's website, or discover 50,000+ stations by name, genre, country or language. Live song titles, automatic reconnect, recording, sleep timer, wake-up alarms, and import/export (JSON, OPML, M3U, PLS).",
   "category": "Audio",
   "icon": "radio",
   "color": "#14B8A6",
   "permissions": [
-    "net"
+    "net",
+    "files",
+    "notify"
   ],
   "essential": false,
-  "author": "WebDeck"
+  "author": "WebDeck",
+  "upstream": {
+    "repo": "z0rats/freqcast",
+    "license": "GPL-3.0",
+    "baseline": "v3.19.0",
+    "uses": "features"
+  }
 }

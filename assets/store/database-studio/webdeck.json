@@ -1,7 +1,7 @@
 {
   "id": "database-studio",
   "name": "Database Studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Universal database manager: SQLite, PostgreSQL, MySQL, MongoDB and REST API stores. Run SQL queries, inspect schemas, edit table rows, and export data.",
   "category": "Developer",
   "icon": "database",

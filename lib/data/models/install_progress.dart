@@ -27,12 +27,6 @@ class InstallProgress {
         message: 'Ready',
       );
 
-  factory InstallProgress.resolving(String repo) => InstallProgress(
-        status: InstallStatus.resolvingRelease,
-        progress: 0.1,
-        message: 'Connecting to GitHub & fetching latest release for $repo...',
-      );
-
   factory InstallProgress.downloading(double progress, String details) =>
       InstallProgress(
         status: InstallStatus.downloading,

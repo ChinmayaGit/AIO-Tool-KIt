@@ -1,14 +1,21 @@
 {
   "id": "music",
   "name": "Music",
-  "version": "2.0.0",
-  "description": "A music player for your own MP3/M4A/FLAC/WAV/OGG collection, plus a free music library: search the Internet Archive's open audio collections (netlabels, live concerts, Creative Commons music) to stream or download. Queue, shuffle, repeat, favorites and media keys.",
+  "version": "3.0.0",
+  "description": "A music player for your own files and your own music server. Connect Navidrome, Jellyfin or any OpenSubsonic/Subsonic server to browse albums, artists, genres and playlists, with scrobbling, favorites and ratings, synced lyrics, Navidrome smart playlists, crossfade and gapless playback. Also plays your MP3/M4A/FLAC/OGG files and free music from the Internet Archive.",
   "category": "Media",
   "icon": "music",
   "color": "#E11D48",
   "permissions": [
     "net",
+    "localnet",
     "files"
   ],
-  "author": "WebDeck"
+  "author": "WebDeck",
+  "upstream": {
+    "repo": "jeffvli/feishin",
+    "license": "GPL-3.0",
+    "baseline": "v1.17.0",
+    "uses": "features"
+  }
 }

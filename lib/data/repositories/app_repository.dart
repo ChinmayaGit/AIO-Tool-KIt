@@ -8,7 +8,6 @@ import '../models/install_progress.dart';
 import '../models/installed_app.dart';
 import '../services/archive_extractor_service.dart';
 import '../services/backup_service.dart';
-import '../services/github_service.dart';
 import '../services/local_server_service.dart';
 import '../services/storage_service.dart';
 import '../../runtime/app_data_store.dart';
@@ -16,20 +15,17 @@ import '../../runtime/app_icons.dart';
 import '../../runtime/manifest.dart';
 
 class AppRepository {
-  final GitHubService _gitHubService;
   final ArchiveExtractorService _extractorService;
   final StorageService _storageService;
   final LocalServerService _serverService;
   final BackupService _backupService;
 
   AppRepository({
-    GitHubService? gitHubService,
     ArchiveExtractorService? extractorService,
     StorageService? storageService,
     LocalServerService? serverService,
     BackupService? backupService,
-  })  : _gitHubService = gitHubService ?? GitHubService(),
-        _extractorService = extractorService ?? ArchiveExtractorService(),
+  }) : _extractorService = extractorService ?? ArchiveExtractorService(),
         _storageService = storageService ?? StorageService(),
         _serverService = serverService ?? LocalServerService(),
         _backupService = backupService ?? BackupService(storageService: storageService);
@@ -326,33 +322,6 @@ class AppRepository {
     return updatedApp;
   }
 
-  /// Checks for updates and pulls latest code from the app's repoUrl
-  Future<InstalledApp> checkAndUpdateApp(
-    String appId, {
-    String? token,
-    void Function(InstallProgress)? onProgress,
-  }) async {
-    final apps = await _storageService.loadRegistry();
-    final index = apps.indexWhere((a) => a.id == appId);
-    if (index < 0) {
-      throw Exception('App with ID $appId not found.');
-    }
-
-    final app = apps[index];
-    if (app.repoUrl.isEmpty || app.repoUrl.startsWith('local://') || app.repoUrl.startsWith('file://')) {
-      throw Exception('Cannot update locally imported app from remote repository.');
-    }
-
-    await _serverService.stopAppServer(appId);
-
-    return await installFromSource(
-      sourceInput: app.repoUrl,
-      token: token,
-      customName: app.name,
-      onProgress: onProgress,
-    );
-  }
-
   /// Creates a .zip backup of all apps and database records
   Future<File> createBackup(Directory destinationDir) async {
     return await _backupService.createBackupArchive(destinationDir);
@@ -363,114 +332,29 @@ class AppRepository {
     return await _backupService.restoreFromBackup(backupZipFile);
   }
 
-  /// Installs an application from GitHub repo (release or default branch) or direct release zip URL
-  Future<InstalledApp> installFromSource({
-    required String sourceInput,
-    String? token,
-    String? customName,
-    void Function(InstallProgress)? onProgress,
-  }) async {
-    void report(InstallProgress progress) {
-      if (onProgress != null) onProgress(progress);
-    }
+  static const notAnExtension =
+      'This is not an AIO Tool Kit extension: no valid webdeck.json was found. '
+      'Only extensions can be uploaded; see Build an extension for the format.';
 
+  /// Toolkit only installs extensions (bundles with a valid webdeck.json).
+  /// The bundle is unpacked into a scratch folder first, so a rejected upload
+  /// never touches an app that is already installed.
+  Future<void> _requireExtension(
+    String appId,
+    Future<ExtractedBundleInfo> Function(Directory scratch) unpack,
+  ) async {
+    final appsDir = await _storageService.getAppsDirectory();
+    final scratch = Directory(p.join(appsDir.path, '.check_$appId'));
     try {
-      final coords = _gitHubService.parseInput(sourceInput);
-      String downloadUrl;
-      String releaseTag;
-      String? releaseDescription;
-
-      if (coords.isDirectZip) {
-        downloadUrl = coords.directZipUrl!;
-        releaseTag = 'direct';
-        report(InstallProgress(
-          status: InstallStatus.downloading,
-          progress: 0.1,
-          message: 'Connecting to direct zip source...',
-        ));
-      } else {
-        report(InstallProgress.resolving('${coords.owner}/${coords.repo}'));
-        final release = await _gitHubService.fetchLatestRelease(
-          coords.owner,
-          coords.repo,
-          token: token,
-        );
-
-        final zipAsset = release.preferredZipAsset;
-        if (zipAsset == null) {
-          throw Exception(
-            'No web build archives found for ${coords.owner}/${coords.repo}.',
-          );
-        }
-
-        downloadUrl = zipAsset.browserDownloadUrl;
-        releaseTag = release.tagName;
-        releaseDescription = release.name.isNotEmpty ? release.name : release.body;
-      }
-
-      // Download Asset
-      report(InstallProgress.downloading(0.0, '0 MB'));
-      final zipBytes = await _gitHubService.downloadAsset(
-        downloadUrl,
-        token: token,
-        onProgress: (received, total) {
-          final progressFraction = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.5;
-          final receivedMb = (received / (1024 * 1024)).toStringAsFixed(1);
-          final totalMb = total > 0 ? (total / (1024 * 1024)).toStringAsFixed(1) : '?';
-          report(InstallProgress.downloading(
-            progressFraction,
-            '$receivedMb MB / $totalMb MB',
-          ));
-        },
-      );
-
-      // Extract to apps/<app_id>/
-      report(InstallProgress.extracting());
-      final appId = _sanitizeId('${coords.owner}_${coords.repo}');
-      final appsDir = await _storageService.getAppsDirectory();
-      final targetAppDir = Directory(p.join(appsDir.path, appId));
-
-      final bundleInfo = await _extractorService.extractAndInspect(
-        zipBytes: zipBytes,
-        targetDir: targetAppDir,
-      );
-
-      // Verify and register
-      report(InstallProgress.verifying());
-
-      final appName = customName?.trim().isNotEmpty == true
-          ? customName!
-          : (bundleInfo.manifestName ?? coords.repo);
-
-      final sideloaded = InstalledApp(
-        id: appId,
-        name: appName,
-        description: bundleInfo.manifestDescription ?? releaseDescription ?? 'Installed from $sourceInput',
-        version: bundleInfo.manifestVersion ?? releaseTag,
-        repoUrl: sourceInput,
-        iconUrl: null,
-        localIconPath: bundleInfo.localIconPath,
-        installedPath: targetAppDir.path,
-        webRootRelative: bundleInfo.webRootRelative,
-        entryHtml: bundleInfo.entryHtmlRelative,
-        framework: bundleInfo.detectedFramework,
-        backendRequirement: bundleInfo.backendRequirement,
-        installedAt: DateTime.now(),
-        sizeBytes: bundleInfo.totalSizeBytes,
-      );
-      final app = await _finishSideload(sideloaded, bundleInfo, keepName: customName?.trim().isNotEmpty == true);
-
-      await _storageService.saveOrUpdateApp(app);
-      report(InstallProgress.completed(app.name));
-      if (app.manifest != null) await onRuntimeAppInstalled?.call(app.manifest!);
-      return app;
-    } catch (e) {
-      report(InstallProgress.failed(e.toString()));
-      rethrow;
+      if (await scratch.exists()) await scratch.delete(recursive: true);
+      final info = await unpack(scratch);
+      if (info.runtimeManifest == null) throw Exception(notAnExtension);
+    } finally {
+      if (await scratch.exists()) await scratch.delete(recursive: true);
     }
   }
 
-  /// Installs an app from a local .zip file
+  /// Installs an extension from a local .zip file
   Future<InstalledApp> installFromLocalZipFile({
     required File zipFile,
     String? customName,
@@ -488,6 +372,10 @@ class AppRepository {
       final targetAppDir = Directory(p.join(appsDir.path, appId));
 
       final zipBytes = await zipFile.readAsBytes();
+      await _requireExtension(
+        appId,
+        (dir) => _extractorService.extractAndInspect(zipBytes: zipBytes, targetDir: dir),
+      );
       final bundleInfo = await _extractorService.extractAndInspect(
         zipBytes: zipBytes,
         targetDir: targetAppDir,
@@ -524,7 +412,7 @@ class AppRepository {
     }
   }
 
-  /// Installs an app by copying a local compiled folder (e.g. dist/, build/web/, out/)
+  /// Installs an extension by copying a local folder that holds its webdeck.json
   Future<InstalledApp> installFromLocalDirectory({
     required Directory sourceDir,
     String? customName,
@@ -541,6 +429,10 @@ class AppRepository {
       final appsDir = await _storageService.getAppsDirectory();
       final targetAppDir = Directory(p.join(appsDir.path, appId));
 
+      await _requireExtension(
+        appId,
+        (dir) => _extractorService.copyDirectoryAndInspect(sourceDir: sourceDir, targetDir: dir),
+      );
       final bundleInfo = await _extractorService.copyDirectoryAndInspect(
         sourceDir: sourceDir,
         targetDir: targetAppDir,

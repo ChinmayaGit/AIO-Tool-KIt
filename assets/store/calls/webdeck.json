@@ -1,8 +1,8 @@
 {
   "id": "calls",
   "name": "Voice & Video Calls",
-  "version": "1.4.0",
-  "description": "Voice and video calls over the internet or your local Wi-Fi. Get a unique caller number (custom or random), call any WebDeck user by number, or paired devices directly on the same network.",
+  "version": "1.5.0",
+  "description": "Voice and video calls over the internet or your local Wi-Fi, with in-call chat, reactions, raise hand, screen sharing, camera and microphone choice, noise suppression, connection stats, recording, tile view and picture-in-picture. Get a unique caller number and call any WebDeck user by number, or paired devices directly on the same network.",
   "category": "Network",
   "icon": "call",
   "color": "#16A34A",
@@ -10,7 +10,8 @@
     "net",
     "link",
     "notify",
-    "localnet"
+    "localnet",
+    "files"
   ],
   "essential": false,
   "author": "WebDeck"

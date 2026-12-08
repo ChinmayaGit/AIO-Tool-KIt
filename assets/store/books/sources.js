@@ -1,7 +1,7 @@
 /* Free-library search adapters. Each returns [{source, id, title, author, year, cover, formats?, resolve?}]. */
 window.BookSources = (() => {
   const wd = window.webdeck;
-  const json = async (url) => { const r = await wd.net.fetch(url, { timeout: 25 }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
+  const json = async (url) => { const r = await wd.net.fetch(url, { timeout: 40 }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
 
   /** Finds downloadable, non-lending files of an Internet Archive item. */
   async function iaFormats(identifier) {
@@ -24,7 +24,10 @@ window.BookSources = (() => {
       label: 'Project Gutenberg',
       async search(q) {
         const d = await json(`https://gutendex.com/books/?search=${encodeURIComponent(q)}`);
-        return d.results.slice(0, 20).map((b) => {
+        return this.fromGutendex(d);
+      },
+      fromGutendex(d) {
+        return d.results.slice(0, 24).map((b) => {
           const f = b.formats || {};
           const formats = [];
           const epub = f['application/epub+zip'];
@@ -42,26 +45,17 @@ window.BookSources = (() => {
     },
     standard: {
       label: 'Standard Ebooks',
+      // The OPDS/"all" feeds need a patron login now, so search the public catalog page instead.
       async search(q) {
-        const r = await wd.net.fetch(`https://standardebooks.org/feeds/opds/all?query=${encodeURIComponent(q)}&per-page=20`, { timeout: 25, headers: { Accept: 'application/atom+xml' } });
+        const r = await wd.net.fetch(`https://standardebooks.org/ebooks?query=${encodeURIComponent(q)}&per-page=24`, { timeout: 25 });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const doc = new DOMParser().parseFromString(r.text, 'application/xml');
-        return [...doc.getElementsByTagName('entry')].map((e) => {
-          const links = [...e.getElementsByTagName('link')];
-          const epub = links.find((l) => /epub\+zip/.test(l.getAttribute('type') || '') && /acquisition/.test(l.getAttribute('rel') || '') && !/kepub|azw|advanced/i.test(l.getAttribute('href') || ''));
-          const thumb = links.find((l) => /thumbnail|image/.test(l.getAttribute('rel') || ''));
-          const page = links.find((l) => (l.getAttribute('rel') || '') === 'alternate');
-          const abs = (h) => (h ? new URL(h, 'https://standardebooks.org').href : null);
-          return {
-            source: 'standard', id: 'se' + (e.getElementsByTagName('id')[0]?.textContent || Math.random()),
-            title: e.getElementsByTagName('title')[0]?.textContent || 'Untitled',
-            author: [...e.getElementsByTagName('author')].map((a) => a.getElementsByTagName('name')[0]?.textContent).filter(Boolean).join(', '),
-            year: (e.getElementsByTagName('dc:issued')[0]?.textContent || '').slice(0, 4) || null,
-            cover: abs(thumb?.getAttribute('href')), page: abs(page?.getAttribute('href')),
-            formats: epub ? [{ type: 'epub', url: abs(epub.getAttribute('href')) }] : [],
-            extra: 'Carefully formatted edition',
-          };
-        }).filter((b) => b.formats.length);
+        const doc = new DOMParser().parseFromString(r.text, 'text/html');
+        return [...doc.querySelectorAll('li[typeof="schema:Book"]')].map((li) => {
+          const about = li.getAttribute('about');
+          const names = [...li.querySelectorAll('[property="schema:name"]')].map((x) => x.textContent.trim());
+          const img = li.querySelector('img');
+          return seBook(about, names[0], names.slice(1).join(', '), img ? new URL(img.getAttribute('src'), 'https://standardebooks.org').href : null);
+        }).filter((b) => b.title);
       },
     },
     openlibrary: {
@@ -92,5 +86,43 @@ window.BookSources = (() => {
       },
     },
   };
-  return { sources };
+  /** Standard Ebooks hands out downloads through a page that refreshes to a tokenised file URL. */
+  function seBook(about, title, author, cover) {
+    const slug = about.replace(/^\/ebooks\//, '').split('/').join('_');
+    return {
+      source: 'standard', id: 'se' + about, title, author, year: null, cover, page: `https://standardebooks.org${about}`, extra: 'Carefully formatted edition',
+      resolve: async () => {
+        const url = `https://standardebooks.org${about}/downloads/${slug}.epub`;
+        const r = await wd.net.fetch(url, { timeout: 25, maxBytes: 200000 });
+        if (/epub\+zip/.test((r.headers || {})['content-type'] || '')) return [{ type: 'epub', url }];
+        const m = (r.text || '').match(/http-equiv="refresh"[^>]*url=([^"]+)"/i);
+        if (!m) throw new Error('Standard Ebooks did not offer a download link.');
+        return [{ type: 'epub', url: new URL(m[1].replace(/&amp;/g, '&'), 'https://standardebooks.org').href }];
+      },
+    };
+  }
+
+  /** Front page shelves for Discover. */
+  const front = {
+    async newest() {
+      const r = await wd.net.fetch('https://standardebooks.org/feeds/atom/new-releases', { timeout: 25 });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const doc = new DOMParser().parseFromString(r.text, 'application/xml');
+      return [...doc.getElementsByTagName('entry')].slice(0, 24).map((e) => {
+        const links = [...e.getElementsByTagName('link')];
+        const page = links.find((l) => l.getAttribute('rel') === 'alternate');
+        const about = page ? new URL(page.getAttribute('href')).pathname : '';
+        const thumb = [...e.getElementsByTagName('*')].find((x) => x.localName === 'thumbnail' || (x.localName === 'link' && /thumbnail/.test(x.getAttribute('rel') || '')));
+        const img = thumb ? thumb.getAttribute('url') || thumb.getAttribute('href') : null;
+        const b = seBook(about, e.getElementsByTagName('title')[0]?.textContent || '', [...e.getElementsByTagName('author')].map((a) => a.getElementsByTagName('name')[0]?.textContent).filter(Boolean).join(', '), img);
+        b.summary = (e.getElementsByTagName('summary')[0]?.textContent || '').trim();
+        return b;
+      }).filter((b) => b.title && b.page);
+    },
+    async topic(t) {
+      const d = await json(`https://gutendex.com/books/?topic=${encodeURIComponent(t)}&languages=en`);
+      return sources.gutenberg.fromGutendex(d).slice(0, 24);
+    },
+  };
+  return { sources, front };
 })();

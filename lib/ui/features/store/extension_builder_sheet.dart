@@ -12,7 +12,7 @@ import '../../../runtime/manifest.dart';
 import '../../../runtime/store_service.dart';
 import '../../core/theme.dart';
 import '../catalog/view_models/catalog_view_model.dart';
-import '../catalog/views/install_dialog.dart';
+import '../catalog/views/upload_extension_dialog.dart';
 import '../shell/app_launcher.dart';
 
 /// "Build an extension": how to make, test and publish a Toolkit extension,
@@ -126,9 +126,9 @@ Tip: give SKILL.md to any AI assistant and describe what you want; it will write
 }
 
 const _examplePrompt =
-    'Using the webdeck-extension skill, build a Toolkit extension that tracks my '
+    'Using the webdeck-extension skill, build an AIO Tool Kit extension that tracks my '
     'daily water intake: a big "+250 ml" button, a progress ring toward a 2 L goal, '
-    'a 7-day history chart, and a reminder notification every 2 hours while Toolkit is open.';
+    'a 7-day history chart, and a reminder notification every 2 hours while AIO Tool Kit is open.';
 
 class _ExtensionBuilderDialog extends StatelessWidget {
   const _ExtensionBuilderDialog();
@@ -141,7 +141,7 @@ class _ExtensionBuilderDialog extends StatelessWidget {
         ..addFile(ArchiveFile('webdeck-extension/SKILL.md', skill.length, skill));
       final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
       final path = await FilePicker.saveFile(
-        dialogTitle: 'Save the Toolkit extension skill',
+        dialogTitle: 'Save the AIO Tool Kit extension skill',
         fileName: 'webdeck-extension-skill.zip',
         bytes: bytes,
       );
@@ -211,7 +211,7 @@ class _ExtensionBuilderDialog extends StatelessWidget {
         content: Text(
           'id: ${manifest.id} · version ${manifest.version}\n'
           'Permissions: ${manifest.permissions.isEmpty ? 'none' : manifest.permissions.join(', ')}\n\n'
-          'It will appear in everyone\'s Store after the Toolkit team reviews and approves it. '
+          'It will appear in everyone\'s Store after the AIO Tool Kit team reviews and approves it. '
           'You can keep using it on your own devices right away.',
         ),
         actions: [
@@ -294,17 +294,14 @@ class _ExtensionBuilderDialog extends StatelessWidget {
     final rootContext = navigator.context;
     navigator.pop();
     if (!rootContext.mounted) return;
-    await showDialog(
-      context: rootContext,
-      barrierDismissible: !catalog.isInstalling,
-      builder: (_) => InstallAppDialog(
-        viewModel: catalog,
-        onInstalledLaunch: (app) {
-          if (app.isRuntimeApp && rootContext.mounted) {
-            openRuntimeApp(rootContext, catalog, app);
-          }
-        },
-      ),
+    await showUploadExtensionDialog(
+      rootContext,
+      catalog,
+      onInstalled: (app) {
+        if (app.isRuntimeApp && rootContext.mounted) {
+          openRuntimeApp(rootContext, catalog, app);
+        }
+      },
     );
   }
 
@@ -345,14 +342,14 @@ class _ExtensionBuilderDialog extends StatelessWidget {
                   children: [
                     const Text(
                       'Extensions are small tools made of HTML, CSS and JavaScript plus a webdeck.json file. '
-                      'Toolkit gives them storage, internet access, files, notifications and background checks, '
+                      'AIO Tool Kit gives them storage, internet access, files, notifications and background checks, '
                       'so they need no server. You can write one yourself or have an AI build it for you.',
                       style: TextStyle(color: WebDeckTheme.textSecondary, height: 1.45),
                     ),
                     _Step(
                       n: 1,
-                      title: 'Give your AI the Toolkit skill',
-                      body: 'The skill teaches any AI assistant how Toolkit extensions work.\n'
+                      title: 'Give your AI the AIO Tool Kit skill',
+                      body: 'The skill teaches any AI assistant how AIO Tool Kit extensions work.\n'
                           '• Claude: save the .zip and upload it in Settings → Capabilities → Skills.\n'
                           '• ChatGPT, Gemini and others: copy it and paste it at the start of the chat, or attach it as a file.',
                       actions: [
@@ -410,16 +407,16 @@ class _ExtensionBuilderDialog extends StatelessWidget {
                         FilledButton.tonalIcon(
                           onPressed: () => _installLocal(context),
                           icon: const Icon(Icons.upload_file, size: 18),
-                          label: const Text('Install from zip or folder'),
+                          label: const Text('Upload extension'),
                         ),
                       ],
                     ),
                     _Step(
                       n: 4,
-                      title: 'Publish it to the Toolkit Store',
+                      title: 'Publish it to the AIO Tool Kit Store',
                       body: 'Submit your zip for review. Once approved, everyone can install it from the Store '
                           '(Community). Updates are reviewed too: bump "version" and submit again.\n'
-                          'Prefer to host it yourself? Put the zip and a catalog JSON on GitHub and add the URL '
+                          'Prefer to host it yourself? Put the zip and a catalog JSON on any web host and add the URL '
                           'in Settings → Store sources.',
                       actions: [
                         FilledButton.icon(

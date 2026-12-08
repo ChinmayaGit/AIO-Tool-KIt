@@ -220,6 +220,28 @@ void main() {
       expect(sdk.statusCode, 200);
       expect(await sdk.readAsString(), contains('window.webdeck'));
 
+      // Shared libraries, including the OCR engine and its gzipped language data.
+      final ocr = await handler(req('__webdeck/vendor/tesseract/worker.min.js'));
+      expect(ocr.statusCode, 200);
+      expect(ocr.headers['content-type'], startsWith('application/javascript'));
+      final lang = await handler(req('__webdeck/vendor/tesseract/eng.traineddata.gz'));
+      expect(lang.statusCode, 200);
+      expect(lang.headers['content-type'], 'application/octet-stream');
+      final bytes = await lang.read().expand((c) => c).take(2).toList();
+      expect(bytes, [0x1f, 0x8b]);
+      expect((await handler(req('__webdeck/vendor/../pubspec.yaml'))).statusCode, isNot(200));
+      expect((await handler(req('__webdeck/vendor/other/x.js'))).statusCode, isNot(200));
+
+      // Media proxy: needs "net", only for the app's own page, no local addresses.
+      final remote = Uri.encodeQueryComponent('https://example.com/live.m3u8');
+      expect((await handler(req('__webdeck/proxy?url=$remote'))).statusCode, 403);
+      final netM = manifest(perms: {'net'});
+      final netHandler = h.handlerFor(app(netM), netM);
+      expect((await netHandler(req('__webdeck/proxy?url=$remote', headers: {'sec-fetch-site': 'cross-site'}))).statusCode, 403);
+      expect((await netHandler(req('__webdeck/proxy?url=${Uri.encodeQueryComponent('http://127.0.0.1:22/')}'))).statusCode, 403);
+      expect((await netHandler(req('__webdeck/proxy?url=${Uri.encodeQueryComponent('file:///etc/passwd')}'))).statusCode, 400);
+      expect((await netHandler(req('__webdeck/proxy?url=$remote', headers: {'origin': 'https://evil.example'}))).statusCode, 403);
+
       final body = jsonEncode({'method': 'app.info'});
       final evil = await handler(req('__webdeck/api',
           method: 'POST', body: body, headers: {'origin': 'https://evil.example', 'x-webdeck': '1'}));
@@ -523,47 +545,42 @@ void main() {
       expect(await repo.resolveBackendRequirement(app), isNull);
     });
 
-    test('a Streamlit repo with no index.html installs as a server-rendered app', () async {
-      final src = Directory(p.join(tmp.path, 'vizarc-main'));
-      await File(p.join(src.path, 'src', 'pkg', '__init__.py')).create(recursive: true);
-      await File(p.join(src.path, 'app.py')).writeAsString(
-          'import os\nimport streamlit as st\nst.title("hi")  # see http://localhost:9999\n');
-      await File(p.join(src.path, 'requirements.txt')).writeAsString('streamlit>=1.35.0\n');
-      await File(p.join(src.path, 'architecture.html')).writeAsString('<html></html>');
-
+    test('uploads that are not extensions are refused and leave installed apps alone', () async {
       final repo = AppRepository(storageService: StorageService(customBaseDir: tmp));
-      final app = await repo.installFromLocalDirectory(sourceDir: src);
-      final req = app.backendRequirement!;
-      expect(req.requiresPython, isTrue);
-      expect(req.pythonScript, 'app.py');
-      expect(req.pythonLauncher, 'streamlit');
-      expect(req.servesUi, isTrue);
-      expect(req.backendPort, inInclusiveRange(8501, 8900));
-      expect(app.entryHtml, '');
-      // Survives the registry round-trip used on launch.
-      final again = (await repo.getInstalledApps()).single.backendRequirement!;
-      expect(again.servesUi, isTrue);
-      expect(again.pythonLauncher, 'streamlit');
-    });
 
-    test('a Flask app whose only index.html is a Jinja template is served by Flask', () async {
-      final src = Directory(p.join(tmp.path, 'flasky'));
-      await File(p.join(src.path, 'templates', 'index.html')).create(recursive: true);
-      await File(p.join(src.path, 'app.py')).writeAsString('from flask import Flask\napp = Flask(__name__)\n');
-      final repo = AppRepository(storageService: StorageService(customBaseDir: tmp));
-      final app = await repo.installFromLocalDirectory(sourceDir: src);
-      expect(app.backendRequirement!.servesUi, isTrue);
-      expect(app.backendRequirement!.backendPort, 5000);
-    });
+      // A plain website (no webdeck.json) is refused.
+      final plain = Directory(p.join(tmp.path, 'plain'));
+      await plain.create(recursive: true);
+      await File(p.join(plain.path, 'index.html')).writeAsString('<html></html>');
+      await expectLater(
+        repo.installFromLocalDirectory(sourceDir: plain),
+        throwsA(predicate((e) => '$e'.contains('not an AIO Tool Kit extension'))),
+      );
 
-    test('a plain sideloaded web app without an icon gets a generated one', () async {
-      final src = Directory(p.join(tmp.path, 'plain'));
-      await src.create(recursive: true);
-      await File(p.join(src.path, 'index.html')).writeAsString('<html></html>');
-      final repo = AppRepository(storageService: StorageService(customBaseDir: tmp));
-      final app = await repo.installFromLocalDirectory(sourceDir: src);
-      expect(app.isRuntimeApp, isFalse);
-      expect(app.localIconPath, endsWith('.webdeck-icon.png'));
+      // So is a server project such as a Flask app.
+      final flask = Directory(p.join(tmp.path, 'flasky'));
+      await File(p.join(flask.path, 'templates', 'index.html')).create(recursive: true);
+      await File(p.join(flask.path, 'app.py')).writeAsString('from flask import Flask\napp = Flask(__name__)\n');
+      await expectLater(repo.installFromLocalDirectory(sourceDir: flask), throwsException);
+
+      expect(await repo.getInstalledApps(), isEmpty);
+      final appsDir = await StorageService(customBaseDir: tmp).getAppsDirectory();
+      expect(appsDir.listSync().where((e) => p.basename(e.path).startsWith('.check_')), isEmpty);
+
+      // An installed extension survives a refused upload under the same name.
+      final ext = Directory(p.join(tmp.path, 'tool'));
+      await ext.create(recursive: true);
+      await File(p.join(ext.path, 'index.html')).writeAsString('<html></html>');
+      await File(p.join(ext.path, 'webdeck.json')).writeAsString(jsonEncode({
+        'id': 'tool', 'name': 'Tool', 'version': '1.0.0', 'entry': 'index.html',
+      }));
+      final installed = await repo.installFromLocalDirectory(sourceDir: ext);
+      expect(installed.isRuntimeApp, isTrue);
+
+      await File(p.join(ext.path, 'webdeck.json')).delete();
+      await expectLater(repo.installFromLocalDirectory(sourceDir: ext), throwsException);
+      expect(File(p.join(installed.installedPath, 'webdeck.json')).existsSync(), isTrue);
+      expect((await repo.getInstalledApps()).single.name, 'Tool');
     });
   });
 }

@@ -1,8 +1,8 @@
 {
   "id": "movies",
   "name": "My Movie Library",
-  "version": "1.0.1",
-  "description": "Track movies by Watched, Watching, Half Done, and Watchlist. See streaming availability (Netflix, Prime, Disney+, Apple TV) and watch trailers. Add by name, JSON, or screenshot OCR. Get smart recommendations.",
+  "version": "1.0.3",
+  "description": "Track movies by Watched, Watching, Midway, and Watchlist. See streaming availability (Netflix, Prime, Disney+, Apple TV) and watch trailers. Add by name, JSON, or screenshot OCR. Get smart recommendations.",
   "category": "Video",
   "icon": "movie",
   "color": "#E11D48",

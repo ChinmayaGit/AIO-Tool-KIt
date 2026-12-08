@@ -2,93 +2,316 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Compass & Digital Level</title>
   <link rel="stylesheet" href="/__webdeck/ui.css">
   <style>
-    .compass-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; }
-    .dial-wrap { position: relative; width: 320px; height: 320px; border-radius: 50%; background: radial-gradient(circle, var(--wd-surface) 60%, var(--wd-surface-2) 100%); border: 4px solid var(--wd-border); box-shadow: 0 8px 32px rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; }
-    .dial { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; transform-origin: 50% 50%; }
-    .dial-wrap.unsupported { opacity: .35; filter: grayscale(1); }
-    .unsupported-banner { display: none; margin-top: 18px; padding: 12px 16px; border-radius: 12px; background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.4); color: #EF4444; font-weight: 600; max-width: 480px; }
-    .unsupported-banner.show { display: block; }
-    @media (max-width: 380px) { .dial-wrap { width: 270px; height: 270px; } .needle { height: 186px; } .needle-north, .needle-south { height: 93px; } }
-    .needle { position: absolute; width: 12px; height: 220px; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; z-index: 4; pointer-events: none; }
-    .needle-north { height: 110px; background: #EF4444; border-radius: 5px 5px 0 0; clip-path: polygon(50% 0%, 0% 100%, 100% 100%); }
-    .needle-south { height: 110px; background: #E2E8F0; border-radius: 0 0 5px 5px; clip-path: polygon(0% 0%, 100% 0%, 50% 100%); }
-    .center-pin { position: absolute; width: 22px; height: 22px; top: 50%; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: #059669; border: 3px solid #fff; z-index: 5; }
-    .heading-display { font-size: 48px; font-weight: 800; font-family: monospace; color: var(--wd-primary); margin-top: 18px; }
-    .cardinal-display { font-size: 22px; font-weight: 700; color: #EF4444; }
-    .level-box { margin-top: 24px; background: var(--wd-surface); border: 1px solid var(--wd-border); border-radius: 14px; padding: 16px 24px; max-width: 480px; width: 100%; display: flex; flex-direction: column; gap: 8px; }
-    .bubble-level { width: 100%; height: 28px; background: var(--wd-surface-2); border-radius: 14px; position: relative; border: 1px solid var(--wd-border); overflow: hidden; }
-    .bubble { width: 34px; height: 24px; border-radius: 12px; background: #10B981; position: absolute; top: 1px; left: calc(50% - 17px); transition: left .1s ease-out; }
-    .level-center-mark { position: absolute; left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.4); }
+    body.theme-amoled { --wd-bg:#000; --wd-surface:#050505; --wd-surface-2:#121212; --wd-border:#262626; --wd-glass:rgba(255,255,255,.03); background:#000 !important; }
+    body.theme-light { --wd-bg:#f4f1ec; --wd-surface:#ffffff; --wd-surface-2:#ece7df; --wd-border:#d9d2c7; --wd-glass:rgba(0,0,0,.035); --wd-glass-strong:rgba(0,0,0,.06); --wd-glass-border:rgba(0,0,0,.1); --wd-text:#1c1917; --wd-muted:#6b635a; color-scheme:light; background:#f4f1ec !important; }
+    body.theme-light .wd-toast { color:#f7f4f0; }
+    body.theme-light .wd-tab[aria-selected="true"] { background:#1c1917; color:#fff; }
+    html.night { filter: grayscale(1) sepia(1) saturate(7) hue-rotate(-50deg) brightness(.72); background:#000; }
+
+    .app { max-width: 1100px; margin: 0 auto; }
+    .top { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .top .wd-tabs { margin-left:auto; }
+    .icon-btn { font-size:18px; width:36px; height:36px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; }
+    .view[hidden] { display:none !important; }
+    .view { margin-top:16px; }
+
+    /* Compass */
+    .cgrid { display:grid; grid-template-columns: minmax(280px, 400px) 1fr; gap:20px; align-items:start; }
+    @media (max-width: 760px) { .cgrid { grid-template-columns: 1fr; } }
+    .dialcol { display:flex; flex-direction:column; align-items:center; }
+    .dial-wrap { position:relative; width:min(360px, 86vw); aspect-ratio:1; }
+    .dial-wrap.unsupported { opacity:.35; filter:grayscale(1); }
+    #rose { width:100%; height:100%; display:block; will-change:transform; }
+    .lubber { position:absolute; left:50%; top:-4px; transform:translateX(-50%); width:0; height:0; border-left:11px solid transparent; border-right:11px solid transparent; border-top:18px solid var(--wd-accent); filter:drop-shadow(0 2px 3px rgba(0,0,0,.5)); z-index:3; }
+    .hub { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
+    .hub .deg { font: 800 46px/1 var(--wd-mono); letter-spacing:-1px; }
+    .hub .card { font-weight:700; color:var(--wd-muted); font-size:14px; letter-spacing:.08em; margin-top:4px; }
+    .hub .ref { margin-top:8px; pointer-events:auto; cursor:pointer; }
+    .crosshair { position:absolute; left:50%; top:50%; width:72%; height:72%; transform:translate(-50%,-50%); pointer-events:none; }
+    .under { margin-top:12px; text-align:center; font-size:13px; color:var(--wd-muted); min-height:20px; }
+    .banner { margin-top:12px; padding:12px 14px; border-radius:14px; background:rgba(248,113,113,.12); border:1px solid rgba(248,113,113,.35); color:var(--wd-red); font-weight:600; font-size:13px; text-align:center; max-width:420px; }
+    .cards { display:flex; flex-direction:column; gap:14px; min-width:0; }
+    .card-h { display:flex; align-items:center; gap:8px; margin-bottom:10px; font-weight:700; }
+    .card-h .wd-spacer { flex:1; }
+    .kv { display:grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap:10px 14px; }
+    .kv div small { display:block; color:var(--wd-muted); font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+    .kv div b { font: 650 15px var(--wd-mono); }
+    .coords { font: 650 17px var(--wd-mono); word-break: break-word; cursor:pointer; }
+    .btnrow { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+    .meter { height:8px; border-radius:6px; background:var(--wd-surface-2); overflow:hidden; margin-top:6px; }
+    .meter > i { display:block; height:100%; width:0; background:var(--wd-green); transition:width .2s, background .2s; }
+    .nav-arrow { width:64px; height:64px; flex:none; transition: transform .15s linear; }
+    .navbox { display:flex; gap:14px; align-items:center; }
+
+    /* Map */
+    .mapwrap { position:relative; height: calc(100vh - 150px); min-height:380px; border-radius: var(--wd-radius); overflow:hidden; border:1px solid var(--wd-glass-border); }
+    @media (max-width: 760px) { .mapwrap { height: calc(100dvh - 210px); } }
+    .map-canvas { display:block; cursor:grab; }
+    .map-canvas:active { cursor:grabbing; }
+    .mctl { position:absolute; right:10px; top:10px; display:flex; flex-direction:column; gap:6px; z-index:2; }
+    .mctl .wd-btn { background:var(--wd-surface); }
+    .mctl .on { background:var(--wd-accent) !important; color:#fff; }
+    .mlayer { position:absolute; left:10px; top:10px; z-index:2; width:auto !important; max-width:calc(100% - 70px); background:var(--wd-surface); }
+    .credit { position:absolute; right:6px; bottom:4px; font-size:10px; color:#ddd; background:rgba(0,0,0,.5); padding:1px 6px; border-radius:6px; z-index:2; }
+    body.theme-light .credit { color:#222; background:rgba(255,255,255,.75); }
+    .recpanel { position:absolute; left:10px; right:10px; bottom:28px; z-index:2; background:var(--wd-surface); border:1px solid var(--wd-border); border-radius:18px; padding:10px 12px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; box-shadow:0 10px 30px rgba(0,0,0,.35); max-width:720px; margin:0 auto; }
+    .recstats { display:flex; gap:16px; flex-wrap:wrap; flex:1; min-width:200px; }
+    .recstats div small { display:block; font-size:10px; color:var(--wd-muted); text-transform:uppercase; letter-spacing:.06em; }
+    .recstats div b { font:700 15px var(--wd-mono); }
+    .recdot { width:10px; height:10px; border-radius:50%; background:var(--wd-red); display:inline-block; margin-right:6px; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity:.2; } }
+    .tapbar { position:absolute; left:50%; top:10px; transform:translateX(-50%); z-index:3; background:var(--wd-surface); border:1px solid var(--wd-border); border-radius:14px; padding:8px 10px; display:flex; gap:8px; align-items:center; font:600 12px var(--wd-mono); box-shadow:0 8px 24px rgba(0,0,0,.35); max-width:calc(100% - 120px); flex-wrap:wrap; }
+
+    /* Tracks */
+    .tgrid { display:grid; grid-template-columns: minmax(260px, 360px) 1fr; gap:18px; align-items:start; }
+    @media (max-width: 760px) { .tgrid { grid-template-columns: 1fr; } }
+    .titem { padding:10px 12px; border-radius:14px; cursor:pointer; border:1px solid transparent; }
+    .titem:hover { background:var(--wd-glass); }
+    .titem.sel { background:var(--wd-glass-strong); border-color:var(--wd-glass-border); }
+    .titem .n { font-weight:650; }
+    .titem .m { font-size:12px; color:var(--wd-muted); }
+    .chart { width:100%; height:170px; display:block; touch-action:none; }
+    .chart-tip { font: 600 12px var(--wd-mono); color: var(--wd-muted); min-height:18px; }
+    .minimap { height:260px; border-radius:16px; overflow:hidden; position:relative; border:1px solid var(--wd-glass-border); margin-top:12px; }
+
+    /* Level */
+    .lgrid { display:flex; flex-direction:column; align-items:center; gap:18px; }
+    .bull { position:relative; width:min(320px, 80vw); aspect-ratio:1; border-radius:50%; background: radial-gradient(circle, var(--wd-surface-2) 0%, var(--wd-surface) 70%); border:3px solid var(--wd-border); }
+    .bull .ring { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border-radius:50%; border:1px dashed var(--wd-muted); opacity:.5; }
+    .bull .bubble2 { position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; background: radial-gradient(circle at 35% 35%, #bbf7d0, #22c55e 60%, #15803d); box-shadow:0 2px 10px rgba(0,0,0,.4); transition: transform .08s linear, filter .2s; }
+    .bull.level .bubble2 { filter: drop-shadow(0 0 12px #4ade80); }
+    .bull .ch { position:absolute; background:var(--wd-muted); opacity:.35; }
+    .angles { display:flex; gap:28px; font: 800 28px var(--wd-mono); }
+    .angles small { display:block; font: 600 11px var(--wd-font); color:var(--wd-muted); text-transform:uppercase; letter-spacing:.08em; text-align:center; }
+    .bar { width:min(480px, 90vw); height:34px; background:var(--wd-surface-2); border-radius:17px; position:relative; border:1px solid var(--wd-border); overflow:hidden; }
+    .bar .mark { position:absolute; left:calc(50% - 1px); top:0; bottom:0; width:2px; background:var(--wd-muted); opacity:.5; }
+    .bar .b { position:absolute; top:4px; width:46px; height:24px; left:calc(50% - 23px); border-radius:12px; background:#22c55e; transition:left .08s linear; }
+
+    dialog { background:var(--wd-surface); color:var(--wd-text); border:1px solid var(--wd-border); border-radius:20px; padding:18px; width:min(440px, 92vw); }
+    dialog::backdrop { background:rgba(0,0,0,.55); }
+    dialog h3 { margin:0 0 12px; }
+    .field { display:flex; flex-direction:column; gap:4px; margin-bottom:12px; }
+    .field label { font-size:12px; color:var(--wd-muted); font-weight:600; }
+    .seg { display:inline-flex; flex-wrap:wrap; gap:4px; }
+    .empty { padding:24px; text-align:center; color:var(--wd-muted); }
   </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:800px;text-align:center">
-    <div class="wd-header" style="justify-content:center">
-      <div class="wd-icon" style="background:#059669;color:#fff">🧭</div>
-      <div>
-        <h1>Digital Compass & Level</h1>
-        <div class="wd-sub">Real-Time Heading & Surface Bubble Level</div>
+  <div class="wd-app app">
+    <div class="top">
+      <div class="wd-header" style="margin:0">
+        <div class="wd-icon" style="background:#059669;color:#fff">🧭</div>
+        <div>
+          <h1>Compass</h1>
+          <div class="wd-sub">True north · GPS · tracks · level</div>
+        </div>
       </div>
+      <div class="wd-tabs" role="tablist" id="tabs">
+        <button class="wd-tab" data-view="compass" aria-selected="true">Compass</button>
+        <button class="wd-tab" data-view="map">Map</button>
+        <button class="wd-tab" data-view="tracks">Tracks</button>
+        <button class="wd-tab" data-view="level">Level</button>
+      </div>
+      <button class="wd-btn wd-btn-ghost icon-btn" id="btnSettings" title="Settings">⚙︎</button>
     </div>
 
-    <div class="compass-container">
-      <!-- Dial -->
-      <div class="dial-wrap" id="dialWrap">
-        <svg class="dial" id="compassDial" viewBox="0 0 320 320">
-          <!-- Degree ticks -->
-          <circle cx="160" cy="160" r="150" fill="none" stroke="var(--wd-border)" stroke-width="2"/>
-          <text x="160" y="32" text-anchor="middle" fill="#EF4444" font-weight="900" font-size="20">N</text>
-          <text x="290" y="167" text-anchor="middle" fill="var(--wd-text)" font-weight="700" font-size="18">E</text>
-          <text x="160" y="302" text-anchor="middle" fill="var(--wd-text)" font-weight="700" font-size="18">S</text>
-          <text x="32" y="167" text-anchor="middle" fill="var(--wd-text)" font-weight="700" font-size="18">W</text>
-          <text x="250" y="75" text-anchor="middle" fill="var(--wd-muted)" font-size="12">NE</text>
-          <text x="250" y="260" text-anchor="middle" fill="var(--wd-muted)" font-size="12">SE</text>
-          <text x="70" y="260" text-anchor="middle" fill="var(--wd-muted)" font-size="12">SW</text>
-          <text x="70" y="75" text-anchor="middle" fill="var(--wd-muted)" font-size="12">NW</text>
-        </svg>
-
-        <div class="needle" id="needle">
-          <div class="needle-north"></div>
-          <div class="needle-south"></div>
+    <!-- COMPASS -->
+    <section class="view" id="v-compass">
+      <div class="cgrid">
+        <div class="dialcol">
+          <div class="dial-wrap" id="dialWrap">
+            <div class="lubber"></div>
+            <svg id="rose" viewBox="-170 -170 340 340" aria-hidden="true"></svg>
+            <svg class="crosshair" viewBox="-100 -100 200 200" aria-hidden="true">
+              <line x1="-100" y1="0" x2="100" y2="0" stroke="currentColor" stroke-opacity=".12"/>
+              <line x1="0" y1="-100" x2="0" y2="100" stroke="currentColor" stroke-opacity=".12"/>
+            </svg>
+            <div class="hub">
+              <div class="deg" id="hDeg">---°</div>
+              <div class="card" id="hCard">WAITING</div>
+              <span class="wd-chip ref" id="hRef" title="Switch between true and magnetic north">TRUE</span>
+            </div>
+          </div>
+          <div class="under" id="hUnder">Point the top of your device where you want to read.</div>
+          <div class="banner" id="unsupported" hidden>
+            No compass sensor detected on this device.<br>
+            <span style="font-weight:400;color:var(--wd-muted)">GPS, maps and tracks still work. On a phone, open this app to use the compass.</span>
+          </div>
+          <div class="btnrow" style="justify-content:center">
+            <button class="wd-btn wd-btn-sm" id="btnLock" title="Freeze the current reading">Hold reading</button>
+            <button class="wd-btn wd-btn-sm" id="btnCal">Calibrate</button>
+          </div>
         </div>
-        <div class="center-pin"></div>
-      </div>
 
-      <!-- Heading -->
-      <div class="heading-display" id="headingDegrees">000°</div>
-      <div class="cardinal-display" id="headingCardinal">Waiting for sensor…</div>
-      <div class="unsupported-banner" id="unsupportedBanner">
-        🚫 Compass not supported on this device.<br>
-        <span style="font-weight:400;font-size:13px;color:var(--wd-muted)">No magnetometer / orientation sensor was detected.</span>
-      </div>
+        <div class="cards">
+          <div class="wd-card">
+            <div class="card-h">📍 Location <span class="wd-spacer"></span><span class="wd-badge" id="gpsBadge">GPS off</span></div>
+            <div class="coords" id="coords" title="Click to change format">Waiting for location…</div>
+            <div class="wd-small wd-muted" id="coordFmt" style="margin:2px 0 10px">Decimal degrees · click to change</div>
+            <div class="kv">
+              <div><small>Accuracy</small><b id="gAcc">—</b></div>
+              <div><small>Altitude</small><b id="gAlt">—</b></div>
+              <div><small>Speed</small><b id="gSpd">—</b></div>
+              <div><small>GPS course</small><b id="gCourse">—</b></div>
+            </div>
+            <div class="btnrow">
+              <button class="wd-btn wd-btn-sm" id="btnCopy">Copy</button>
+              <button class="wd-btn wd-btn-sm" id="btnMark">Save this spot</button>
+              <button class="wd-btn wd-btn-sm" id="btnOpenMap">Open in OpenStreetMap</button>
+              <button class="wd-btn wd-btn-sm" id="btnRetry" hidden>Retry GPS</button>
+            </div>
+          </div>
 
-      <!-- Bubble Level -->
-      <div class="level-box">
-        <div class="wd-row">
-          <span style="font-weight:700;font-size:14px">Surface Bubble Level</span>
-          <div class="wd-spacer"></div>
-          <span id="levelDegrees" class="wd-small wd-muted">Pitch: 0° | Roll: 0°</span>
-        </div>
-        <div class="bubble-level">
-          <div class="level-center-mark"></div>
-          <div class="bubble" id="levelBubble"></div>
-        </div>
-        <div class="wd-row" style="margin-top:6px;gap:8px;justify-content:center">
-          <button class="wd-btn wd-btn-sm" id="btnCalibrate">Calibrate Level</button>
-        </div>
-      </div>
+          <div class="wd-card">
+            <div class="card-h">🧲 Magnetic field <span class="wd-spacer"></span><span class="wd-badge" id="magBadge">—</span></div>
+            <div class="kv">
+              <div><small>Declination</small><b id="mDecl">—</b></div>
+              <div><small>Inclination</small><b id="mIncl">—</b></div>
+              <div><small>Expected field</small><b id="mExp">—</b></div>
+              <div><small>Sensor field</small><b id="mLive">—</b></div>
+            </div>
+            <div class="meter" title="Measured field compared with the expected local field"><i id="mBar"></i></div>
+            <div class="wd-small wd-muted" id="mNote" style="margin-top:8px">Declination from the World Magnetic Model (WMM-2025) for your location.</div>
+          </div>
 
-      <!-- Geolocation Coordinates -->
-      <div style="margin-top:14px;font-size:12px;color:var(--wd-muted)" id="coordsDisplay">
-        Coordinates: Acquiring GPS latitude & longitude…
+          <div class="wd-card">
+            <div class="card-h">🎯 Navigate <span class="wd-spacer"></span><button class="wd-btn wd-btn-sm wd-btn-ghost" id="btnGoto">Enter coordinates</button></div>
+            <select class="wd-select" id="navSel" style="width:100%"><option value="">No destination</option></select>
+            <div class="navbox" id="navBox" style="margin-top:12px" hidden>
+              <svg class="nav-arrow" id="navArrow" viewBox="-32 -32 64 64"><circle r="30" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="2"/><path d="M0 -24 L12 14 L0 6 L-12 14 Z" fill="#fbbf24" stroke="#111" stroke-width="1.5"/></svg>
+              <div class="kv" style="flex:1">
+                <div><small>Distance</small><b id="nDist">—</b></div>
+                <div><small>Bearing</small><b id="nBear">—</b></div>
+                <div><small>Turn</small><b id="nTurn">—</b></div>
+                <div><small>ETA</small><b id="nEta">—</b></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
+
+    <!-- MAP -->
+    <section class="view" id="v-map" hidden>
+      <div class="mapwrap" id="mapWrap">
+        <select class="wd-select mlayer" id="layerSel" title="Map layer">
+          <option value="osm">OpenStreetMap</option>
+          <option value="topo">Topographic</option>
+          <option value="none">No tiles (offline)</option>
+        </select>
+        <div class="mctl">
+          <button class="wd-btn icon-btn" id="mZoomIn" title="Zoom in">＋</button>
+          <button class="wd-btn icon-btn" id="mZoomOut" title="Zoom out">－</button>
+          <button class="wd-btn icon-btn on" id="mFollow" title="Follow my position">◎</button>
+          <button class="wd-btn icon-btn" id="mFit" title="Show the whole track">⤢</button>
+        </div>
+        <div class="tapbar" id="tapBar" hidden>
+          <span id="tapTxt"></span>
+          <button class="wd-btn wd-btn-sm" id="tapSave">Save point</button>
+          <button class="wd-btn wd-btn-sm" id="tapNav">Navigate</button>
+          <button class="wd-btn wd-btn-sm wd-btn-ghost" id="tapClose">✕</button>
+        </div>
+        <div class="recpanel">
+          <div class="recstats">
+            <div><small><span class="recdot" id="recDot" hidden></span><span id="rStatus">Not recording</span></small><b id="rTime">0:00</b></div>
+            <div><small>Distance</small><b id="rDist">—</b></div>
+            <div><small>Speed</small><b id="rSpd">—</b></div>
+            <div><small>Avg</small><b id="rAvg">—</b></div>
+            <div><small>Climb</small><b id="rGain">—</b></div>
+          </div>
+          <div class="wd-row" style="gap:6px">
+            <button class="wd-btn wd-btn-primary" id="rStart">● Record</button>
+            <button class="wd-btn" id="rPause" hidden>Pause</button>
+            <button class="wd-btn wd-btn-primary" id="rResume" hidden>Resume</button>
+            <button class="wd-btn" id="rStop" hidden>■ Finish</button>
+          </div>
+        </div>
+        <div class="credit" id="credit"></div>
+      </div>
+    </section>
+
+    <!-- TRACKS -->
+    <section class="view" id="v-tracks" hidden>
+      <div class="tgrid">
+        <div class="wd-card">
+          <div class="card-h">Saved tracks <span class="wd-spacer"></span><button class="wd-btn wd-btn-sm" id="btnImport">Import GPX</button></div>
+          <div id="trackList"></div>
+          <div class="card-h" style="margin-top:16px">Saved places <span class="wd-spacer"></span><button class="wd-btn wd-btn-sm wd-btn-ghost" id="btnExportAll">Export all</button></div>
+          <div id="wptList"></div>
+        </div>
+        <div class="wd-card" id="trackDetail">
+          <div class="empty">Record a track on the Map tab, or import a GPX file.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEVEL -->
+    <section class="view" id="v-level" hidden>
+      <div class="lgrid">
+        <div class="bull" id="bull">
+          <div class="ring" style="width:33%;height:33%"></div>
+          <div class="ring" style="width:66%;height:66%"></div>
+          <div class="ch" style="left:50%;top:6%;bottom:6%;width:1px"></div>
+          <div class="ch" style="top:50%;left:6%;right:6%;height:1px"></div>
+          <div class="bubble2" id="bubble2"></div>
+        </div>
+        <div class="angles">
+          <div><small>Pitch (front/back)</small><span id="lPitch">0.0°</span></div>
+          <div><small>Roll (left/right)</small><span id="lRoll">0.0°</span></div>
+          <div><small>Tilt</small><span id="lTilt">0.0°</span></div>
+        </div>
+        <div class="bar"><div class="mark"></div><div class="b" id="barB"></div></div>
+        <div class="wd-row" style="gap:8px">
+          <button class="wd-btn" id="lCal">Set as zero</button>
+          <button class="wd-btn wd-btn-ghost" id="lReset">Reset</button>
+        </div>
+        <div class="wd-small wd-muted" id="lNote">Lay the device on a surface. The bubble turns bright when it is level to within 0.5°.</div>
+      </div>
+    </section>
   </div>
 
+  <!-- Settings -->
+  <dialog id="dlgSettings">
+    <h3>Settings</h3>
+    <div class="field"><label>North reference</label>
+      <select class="wd-select" id="sNorth"><option value="true">True north (geographic)</option><option value="mag">Magnetic north</option></select></div>
+    <div class="field"><label>Coordinate format</label>
+      <select class="wd-select" id="sCoord">
+        <option value="dd">Decimal degrees</option><option value="dms">Degrees, minutes, seconds</option>
+        <option value="ddm">Degrees, decimal minutes</option><option value="utm">UTM</option><option value="olc">Plus code</option>
+      </select></div>
+    <div class="field"><label>Units</label>
+      <select class="wd-select" id="sUnits"><option value="metric">Metric (m, km, km/h)</option><option value="imperial">Imperial (ft, mi, mph)</option></select></div>
+    <div class="field"><label>Theme</label>
+      <select class="wd-select" id="sTheme"><option value="default">Dark</option><option value="amoled">AMOLED black</option><option value="light">Light</option><option value="night">Night (red, keeps night vision)</option></select></div>
+    <div class="field"><label>Needle smoothing</label>
+      <select class="wd-select" id="sSmooth"><option value="0.5">Fast</option><option value="0.25">Balanced</option><option value="0.1">Smooth</option></select></div>
+    <div class="field"><label>Track point spacing</label>
+      <select class="wd-select" id="sMinDist"><option value="2">Every 2 m (walking, detailed)</option><option value="5">Every 5 m</option><option value="15">Every 15 m (cycling)</option><option value="40">Every 40 m (driving)</option></select></div>
+    <label class="wd-row" style="gap:8px;margin-bottom:14px"><input type="checkbox" id="sAwake"> Keep the screen on while recording</label>
+    <div class="wd-row" style="justify-content:flex-end"><button class="wd-btn wd-btn-primary" id="sDone">Done</button></div>
+  </dialog>
+
+  <!-- Name dialog (track / waypoint) -->
+  <dialog id="dlgName">
+    <h3 id="nTitle">Name</h3>
+    <div class="field"><label>Name</label><input class="wd-input" id="nName"></div>
+    <div class="field" id="nCoordsF"><label>Coordinates (decimal or DMS)</label><input class="wd-input" id="nCoords" placeholder="51.5007, -0.1246"></div>
+    <div class="field" id="nNotesF"><label>Notes</label><input class="wd-input" id="nNotes"></div>
+    <div class="wd-row" style="justify-content:flex-end;gap:8px">
+      <button class="wd-btn wd-btn-ghost" id="nCancel">Cancel</button>
+      <button class="wd-btn wd-btn-danger" id="nDiscard" hidden>Discard</button>
+      <button class="wd-btn wd-btn-primary" id="nOk">Save</button>
+    </div>
+  </dialog>
+
+  <script src="wmm.js"></script>
+  <script src="geo.js"></script>
+  <script src="map.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

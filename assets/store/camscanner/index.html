@@ -6,52 +6,207 @@
   <title>Document Scanner</title>
   <link rel="stylesheet" href="/__webdeck/ui.css">
   <style>
-    .pages-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-top: 16px; }
-    .page-card { background: var(--wd-surface); border: 2px solid var(--wd-border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; position: relative; }
-    .page-thumb-wrap { width: 100%; aspect-ratio: 1/1.414; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-    .page-thumb-wrap canvas { max-width: 100%; max-height: 100%; object-fit: contain; }
-    .page-footer { padding: 8px 10px; display: flex; align-items: center; gap: 6px; background: var(--wd-surface-2); }
-    .filter-btn-group { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .view[hidden] { display: none !important; }
+    .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+    .bar h2 { margin: 0; font-size: 18px; }
+    .title-input { font: 700 20px var(--wd-font); background: transparent; border: 1px solid transparent; color: var(--wd-text); border-radius: 12px; padding: 6px 10px; min-width: 0; flex: 1 1 220px; }
+    .title-input:hover, .title-input:focus { border-color: var(--wd-glass-border); outline: none; background: rgba(255,255,255,.04); }
+    .search { flex: 1 1 220px; max-width: 420px; }
+
+    /* library */
+    .docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+    .doc { text-align: left; background: rgba(255,255,255,.04); border: 1px solid var(--wd-glass-border); border-radius: 18px; padding: 10px; color: var(--wd-text); cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+    .doc:hover { border-color: rgba(255,255,255,.25); }
+    .doc .thumb { aspect-ratio: 1 / 1.3; border-radius: 12px; background: #fff center / cover no-repeat; }
+    .doc b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .doc small { color: var(--wd-muted); font-size: 11.5px; }
+    .doc mark { background: rgba(var(--wd-accent-rgb), .35); color: inherit; border-radius: 3px; }
+
+    /* document */
+    .pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+    .page { position: relative; background: rgba(255,255,255,.04); border: 1px solid var(--wd-glass-border); border-radius: 16px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .page.dragging { opacity: .4; } .page.drop-before { box-shadow: -4px 0 0 var(--wd-accent); }
+    .page .pthumb { aspect-ratio: 1 / 1.3; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; border: 0; padding: 0; }
+    .page .pthumb img { max-width: 100%; max-height: 100%; display: block; }
+    .page .pfoot { display: flex; align-items: center; justify-content: space-between; gap: 2px; font-size: 11.5px; }
+    .page .flabel { position: absolute; left: 14px; bottom: 50px; background: rgba(0,0,0,.65); color: #fff; font: 600 10.5px var(--wd-font); border-radius: 999px; padding: 2px 8px; pointer-events: none; }
+    .page .pfoot .wd-btn { padding: 4px 7px; min-height: 0; font-size: 12px; }
+    .page .num { position: absolute; top: 14px; left: 14px; background: rgba(0,0,0,.65); color: #fff; font: 700 11px var(--wd-font); border-radius: 999px; padding: 2px 8px; }
+    .page .ocrdot { position: absolute; top: 14px; right: 14px; background: rgba(0,0,0,.65); color: #8ef0b0; font: 700 10px var(--wd-font); border-radius: 999px; padding: 2px 7px; }
+    .addpage { border: 1.5px dashed rgba(255,255,255,.18); border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 200px; padding: 10px; color: var(--wd-muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .side { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+    @media (max-width: 900px) { .side { grid-template-columns: minmax(0, 1fr); } }
+    .side > * { min-width: 0; }
+    .lbl { font-size: 12px; font-weight: 600; color: var(--wd-muted); margin: 14px 0 6px; }
+    .lbl:first-child { margin-top: 0; }
+    .stack-btns { display: flex; flex-direction: column; gap: 8px; }
+    .stack-btns .wd-btn { justify-content: center; }
+    textarea.ocr { width: 100%; min-height: 220px; resize: vertical; font: 13px/1.5 var(--wd-mono); background: rgba(0,0,0,.25); color: var(--wd-text); border: 1px solid var(--wd-glass-border); border-radius: 12px; padding: 10px; box-sizing: border-box; }
+
+    /* stage (page, crop, camera) */
+    .stage { position: relative; border-radius: 18px; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; overflow: hidden; min-height: 300px; height: calc(100vh - 230px); max-height: 900px; touch-action: none; user-select: none; }
+    .stage > img, .stage > canvas, .stage > video { max-width: 100%; max-height: 100%; display: block; }
+    .cropwrap { position: relative; line-height: 0; }
+    .cropwrap img { max-width: 100%; display: block; }
+    .cropwrap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .corner { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 3px solid #fff; background: rgba(var(--wd-accent-rgb), .55); box-shadow: 0 2px 8px rgba(0,0,0,.6); cursor: grab; touch-action: none; }
+    .corner:active { cursor: grabbing; }
+    .loupe { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 16px rgba(0,0,0,.6); pointer-events: none; top: 12px; left: 12px; background: #000; }
+    .loupe.right { left: auto; right: 12px; }
+    .shutter { width: 68px; height: 68px; border-radius: 50%; border: 4px solid #fff; background: rgba(255,255,255,.25); cursor: pointer; }
+    .shutter:active { background: #fff; }
+    .cam-bar { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 14px; flex-wrap: wrap; }
+    .busy { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; z-index: 5; }
+    .busy .wd-progress { width: 60%; max-width: 280px; }
+
+    /* dialog */
+    .dlg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+    .dlg .wd-card { max-width: 420px; width: 100%; }
+    .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
-  <div class="wd-app" style="max-width:1100px">
+  <div class="wd-app">
     <div class="wd-header">
       <div class="wd-icon" style="background:#0284C7;color:#fff">📄</div>
       <div>
         <h1>Document Scanner</h1>
-        <div class="wd-sub">Scan Documents · Magic Color Filters · Rearrange Pages · Export PDF</div>
-      </div>
-      <div class="wd-spacer"></div>
-      <button class="wd-btn wd-btn-primary" id="btnAddPage">+ Add / Scan Page</button>
-      <button class="wd-btn" id="btnExportPdf" style="background:#059669;color:#fff">📑 Export Multi-Page PDF</button>
-      <button class="wd-btn wd-btn-ghost" id="btnClearAll">Clear All</button>
-    </div>
-
-    <!-- Global Batch Filter Bar -->
-    <div class="wd-row" style="background:var(--wd-surface);padding:12px 16px;border-radius:12px;border:1px solid var(--wd-border);gap:12px;flex-wrap:wrap">
-      <span style="font-weight:700">Apply Filter to All Pages:</span>
-      <button class="wd-btn wd-btn-sm" data-global-filter="original">Original</button>
-      <button class="wd-btn wd-btn-sm wd-btn-primary" data-global-filter="magic">✨ Magic Color</button>
-      <button class="wd-btn wd-btn-sm" data-global-filter="bw">⬛ B&W Clean</button>
-      <button class="wd-btn wd-btn-sm" data-global-filter="gray">🔘 Grayscale</button>
-      <button class="wd-btn wd-btn-sm" data-global-filter="contrast">⚡ High Contrast</button>
-      <div class="wd-spacer"></div>
-      <span class="wd-small wd-muted" id="pageCountLabel">0 pages</span>
-    </div>
-
-    <!-- Scanned Pages Grid (Rearrangeable) -->
-    <div class="pages-grid" id="pagesGrid">
-      <div class="wd-empty" style="grid-column:1/-1">
-        <div class="wd-empty-icon">📄</div>
-        No pages added yet. Click "+ Add / Scan Page" or drag & drop documents/photos here.
+        <div class="wd-sub">Scan, straighten, clean up and read documents · searchable PDFs · everything stays on this device</div>
       </div>
     </div>
+
+    <!-- Library -->
+    <section class="view" id="vLibrary">
+      <div class="bar">
+        <button class="wd-btn wd-btn-primary" data-act="newscan">📷 New scan</button>
+        <button class="wd-btn" data-act="newimport">🖼 Import images</button>
+        <div class="wd-spacer"></div>
+        <input class="wd-input search" id="search" type="search" placeholder="Search titles and scanned text">
+      </div>
+      <div id="docs"></div>
+    </section>
+
+    <!-- Document -->
+    <section class="view" id="vDoc" hidden>
+      <div class="bar">
+        <button class="wd-btn wd-btn-ghost" data-act="library">← All scans</button>
+        <input class="title-input" id="docTitle" aria-label="Document name">
+      </div>
+      <div class="side">
+        <div>
+          <div class="pages" id="pages"></div>
+          <div class="wd-small wd-muted" style="margin-top:10px">Drag pages to reorder them. Tap a page to change its filter, read its text or redo the crop.</div>
+        </div>
+        <div class="wd-card">
+          <div class="lbl">Add pages</div>
+          <div class="wd-row" style="gap:8px;flex-wrap:wrap">
+            <button class="wd-btn wd-btn-primary" data-act="camera">📷 Scan</button>
+            <button class="wd-btn" data-act="import">🖼 Import</button>
+          </div>
+          <div class="lbl">Filter for every page</div>
+          <div class="chips" id="allFilters"></div>
+          <div class="lbl">Text recognition (English)</div>
+          <button class="wd-btn" data-act="ocrall" style="width:100%">🔎 Read text on all pages</button>
+          <div class="wd-small wd-muted" id="ocrSummary" style="margin-top:6px"></div>
+          <div class="lbl">Save as PDF</div>
+          <div class="wd-row" style="gap:8px">
+            <select class="wd-select wd-grow" id="pdfSize" aria-label="Page size">
+              <option value="image">Page = scan size</option>
+              <option value="a4">A4</option>
+              <option value="letter">US Letter</option>
+              <option value="legal">US Legal</option>
+            </select>
+            <select class="wd-select" id="pdfQuality" aria-label="Image quality" style="width:auto">
+              <option value="0.92">High</option>
+              <option value="0.8" selected>Medium</option>
+              <option value="0.6">Small</option>
+            </select>
+          </div>
+          <label class="wd-row wd-small" style="margin-top:8px"><input type="checkbox" id="pdfMargin"> White margin around pages</label>
+          <label class="wd-row wd-small" style="margin-top:6px"><input type="checkbox" id="pdfText" checked> Searchable (adds the recognised text)</label>
+          <div class="stack-btns" style="margin-top:12px">
+            <button class="wd-btn wd-btn-primary" data-act="pdf">📑 Save PDF</button>
+            <button class="wd-btn" data-act="txt">📝 Save text (.txt)</button>
+            <button class="wd-btn" data-act="copytext">📋 Copy all text</button>
+            <button class="wd-btn" data-act="zip">🗂 Save pages as images (.zip)</button>
+            <button class="wd-btn wd-btn-ghost" data-act="openfolder">Open saved files</button>
+            <button class="wd-btn wd-btn-ghost" data-act="deldoc" style="color:#f87171">Delete this scan</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Camera -->
+    <section class="view" id="vCamera" hidden>
+      <div class="bar">
+        <button class="wd-btn wd-btn-ghost" data-act="camdone">← Done</button>
+        <h2>Scan a page</h2>
+        <div class="wd-spacer"></div>
+        <span class="wd-small wd-muted" id="camCount"></span>
+      </div>
+      <div class="stage" id="camStage"><video id="video" playsinline muted autoplay></video></div>
+      <div class="cam-bar">
+        <button class="wd-btn" data-act="torch" id="torchBtn" hidden>🔦 Flash off</button>
+        <button class="shutter" data-act="shoot" aria-label="Take photo"></button>
+        <button class="wd-btn" data-act="flip" id="flipBtn" hidden>🔄 Switch camera</button>
+      </div>
+    </section>
+
+    <!-- Crop -->
+    <section class="view" id="vCrop" hidden>
+      <div class="bar">
+        <button class="wd-btn wd-btn-ghost" data-act="cropcancel">← Cancel</button>
+        <h2>Adjust corners</h2>
+        <div class="wd-spacer"></div>
+        <button class="wd-btn" data-act="detect">✨ Detect edges</button>
+        <button class="wd-btn" data-act="fullimg">⛶ Whole image</button>
+        <button class="wd-btn wd-btn-primary" data-act="cropok">Use photo</button>
+      </div>
+      <div class="stage" id="cropStage"></div>
+      <div class="wd-small wd-muted" style="margin-top:8px">Drag the corners to match the page edges. The page is straightened when you continue.</div>
+    </section>
+
+    <!-- Page -->
+    <section class="view" id="vPage" hidden>
+      <div class="bar">
+        <button class="wd-btn wd-btn-ghost" data-act="backdoc">← Pages</button>
+        <h2 id="pageTitle">Page</h2>
+        <div class="wd-spacer"></div>
+        <button class="wd-btn wd-btn-sm" data-act="prev">◀</button>
+        <button class="wd-btn wd-btn-sm" data-act="next">▶</button>
+      </div>
+      <div class="side">
+        <div class="stage" id="pageStage"></div>
+        <div class="wd-card">
+          <div class="lbl">Filter</div>
+          <div class="chips" id="pageFilters"></div>
+          <div class="lbl">Page</div>
+          <div class="wd-row" style="gap:8px;flex-wrap:wrap">
+            <button class="wd-btn wd-btn-sm" data-act="rotl">⟲ Rotate</button>
+            <button class="wd-btn wd-btn-sm" data-act="rotr">⟳ Rotate</button>
+            <button class="wd-btn wd-btn-sm" data-act="recrop">✂️ Redo crop</button>
+            <button class="wd-btn wd-btn-sm" data-act="savepage">💾 Save image</button>
+            <button class="wd-btn wd-btn-sm wd-btn-ghost" data-act="delpage" style="color:#f87171">Delete</button>
+          </div>
+          <div class="lbl">Text on this page</div>
+          <button class="wd-btn" data-act="ocrpage" id="ocrBtn" style="width:100%">🔎 Read text</button>
+          <textarea class="ocr" id="ocrText" placeholder="Recognised text appears here. You can correct it." hidden style="margin-top:10px"></textarea>
+          <div class="wd-row" id="ocrTools" style="gap:8px;margin-top:8px" hidden>
+            <button class="wd-btn wd-btn-sm" data-act="copypage">📋 Copy</button>
+            <span class="wd-small wd-muted" id="ocrConf"></span>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <input type="file" id="scanInput" accept="image/*" multiple style="display:none">
+  <input type="file" id="fileInput" accept="image/*" multiple hidden>
 
   <script src="/__webdeck/vendor/pdf-lib.min.js"></script>
+  <script src="/__webdeck/vendor/jszip.min.js"></script>
+  <script src="scan.js"></script>
+  <script src="ocr.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

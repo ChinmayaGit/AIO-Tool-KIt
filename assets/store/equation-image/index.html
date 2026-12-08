@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Equation to Image</title>
+  <link rel="stylesheet" href="/__webdeck/ui.css">
+  <style>
+    .layout { display: grid; grid-template-columns: 1fr 320px; gap: 16px; align-items: start; }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+    textarea#src { width: 100%; min-height: 120px; resize: vertical; font: 15px/1.5 var(--wd-mono); background: var(--wd-surface-2); color: var(--wd-text); border: 1px solid var(--wd-border); border-radius: 10px; padding: 12px; box-sizing: border-box; }
+    textarea#src:focus { outline: none; border-color: var(--wd-accent); }
+    .palette { display: flex; flex-direction: column; gap: 8px; }
+    .pal-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pal-group b { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--wd-muted); width: 74px; }
+    .sym { font: 14px var(--wd-font); min-width: 34px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--wd-border); background: var(--wd-surface-2); color: var(--wd-text); cursor: pointer; }
+    .sym:hover { border-color: var(--wd-accent); }
+    .stage { min-height: 160px; border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 20px; overflow: auto; }
+    .stage.checker { background: repeating-conic-gradient(#d9dde3 0% 25%, #f4f6f8 0% 50%) 0 0 / 18px 18px; }
+    .stage svg { max-width: 100%; height: auto; }
+    .opt + .opt { margin-top: 14px; }
+    .opt input[type=range] { width: 100%; }
+    .opt input[type=color] { width: 100%; height: 34px; border-radius: 8px; border: 1px solid var(--wd-border); background: var(--wd-surface-2); }
+    .recent { display: flex; flex-direction: column; gap: 6px; }
+    .recent button { text-align: left; font: 12px var(--wd-mono); color: var(--wd-text); background: var(--wd-surface-2); border: 1px solid var(--wd-border); border-radius: 8px; padding: 6px 8px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .recent button:hover { border-color: var(--wd-accent); }
+  </style>
+  <script>
+    // MathJax: SVG output with no shared glyph cache, so each equation is a standalone SVG.
+    window.MathJax = {
+      tex: { packages: { '[+]': ['mhchem'] } },
+      svg: { fontCache: 'none' },
+      startup: { typeset: false },
+    };
+  </script>
+  <script src="/__webdeck/vendor/mathjax-tex-svg.js"></script>
+</head>
+<body>
+  <div class="wd-app">
+    <div class="wd-header">
+      <div class="wd-icon">∑</div>
+      <div>
+        <h1>Equation to Image</h1>
+        <div class="wd-sub">LaTeX → crisp PNG, JPG or SVG · works offline</div>
+      </div>
+      <div class="wd-spacer"></div>
+      <button class="wd-btn" id="openFolder">Open output folder</button>
+    </div>
+
+    <div class="layout">
+      <div class="wd-stack">
+        <div class="wd-card wd-stack">
+          <div class="wd-row">
+            <b class="wd-grow">LaTeX</b>
+            <select class="wd-select" id="examples" style="width:auto"><option value="">Examples…</option></select>
+          </div>
+          <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off">x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}</textarea>
+          <div class="palette" id="palette"></div>
+        </div>
+        <div class="wd-card wd-stack">
+          <div class="wd-row"><b class="wd-grow">Preview</b><span class="wd-small wd-muted" id="dims"></span></div>
+          <div class="stage" id="stage"></div>
+          <div class="wd-error" id="err" hidden></div>
+        </div>
+      </div>
+
+      <div class="wd-card">
+        <div class="opt">
+          <label class="wd-label" for="format">Format</label>
+          <select class="wd-select" id="format">
+            <option value="png">PNG</option>
+            <option value="jpg">JPG</option>
+            <option value="svg">SVG (vector)</option>
+          </select>
+        </div>
+        <div class="opt">
+          <label class="wd-label" for="size">Text size: <span id="sizeVal">48</span> px</label>
+          <input type="range" id="size" min="16" max="160" step="2" value="48">
+        </div>
+        <div class="opt" id="scaleRow">
+          <label class="wd-label" for="scale">Resolution: <span id="scaleVal">3</span>×</label>
+          <input type="range" id="scale" min="1" max="8" step="1" value="3">
+        </div>
+        <div class="opt">
+          <label class="wd-label" for="pad">Padding: <span id="padVal">16</span> px</label>
+          <input type="range" id="pad" min="0" max="80" step="2" value="16">
+        </div>
+        <div class="opt">
+          <label class="wd-label" for="color">Text colour</label>
+          <input type="color" id="color" value="#111111">
+        </div>
+        <div class="opt">
+          <label class="wd-label" for="bg">Background</label>
+          <select class="wd-select" id="bg">
+            <option value="transparent">Transparent</option>
+            <option value="white">White</option>
+            <option value="custom">Custom colour</option>
+          </select>
+          <input type="color" id="bgColor" value="#FFF7D6" style="margin-top:8px" hidden>
+          <div class="wd-small wd-muted" id="jpgNote" style="margin-top:6px" hidden>JPG has no transparency, so white is used.</div>
+        </div>
+        <div class="opt">
+          <label class="wd-small" style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="display" checked style="margin-top:2px"> <span>Display style (larger fractions, limits above and below)</span></label>
+        </div>
+        <div class="opt wd-stack">
+          <button class="wd-btn wd-btn-primary" id="save">Save image</button>
+          <button class="wd-btn" id="copy">Copy image</button>
+          <div id="result"></div>
+        </div>
+        <div class="opt" id="recentBox" hidden>
+          <label class="wd-label">Recent</label>
+          <div class="recent" id="recent"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

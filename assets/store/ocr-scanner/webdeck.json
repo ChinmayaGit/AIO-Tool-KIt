@@ -1,14 +1,21 @@
 {
   "id": "ocr-scanner",
   "name": "Text Scanner (OCR)",
-  "version": "1.0.1",
-  "description": "Turn photos, receipts, screenshots and scanned documents into searchable, copyable text offline.",
+  "version": "2.0.0",
+  "description": "Turn photos, scans and PDFs into text you can edit, offline: crop and straighten pages, 60 languages, page layouts, documents, read aloud, searchable PDF export.",
   "category": "Documents",
   "icon": "text",
   "color": "#0EA5E9",
   "permissions": [
-    "files"
+    "files",
+    "net"
   ],
   "essential": true,
-  "author": "WebDeck"
+  "author": "WebDeck",
+  "upstream": {
+    "repo": "renard314/textfairy",
+    "license": "Apache-2.0",
+    "baseline": "version_400",
+    "uses": "features"
+  }
 }

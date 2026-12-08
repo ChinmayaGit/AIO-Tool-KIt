@@ -1,7 +1,7 @@
 {
   "id": "cards-insurance",
   "name": "Cards & Insurance Advisor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Find and compare the best credit cards and insurance policies by country (USA, India, UK, Canada, Australia, UAE, etc.). Filter by cashback, airport lounge access, zero forex, health coverage, claim ratios, and get personalized recommendations.",
   "category": "Documents",
   "icon": "card",

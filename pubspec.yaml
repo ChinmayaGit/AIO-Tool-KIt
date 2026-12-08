@@ -49,6 +49,7 @@ dependencies:
   webview_flutter_android: ^4.14.1
   webview_flutter_platform_interface: ^2.15.1
   crypto: ^3.0.6
+  pointycastle: ^4.0.0
   permission_handler: ^13.0.2
   supabase_flutter: ^2.18.3
   app_links: ^7.2.2
@@ -86,17 +87,22 @@ flutter:
     - assets/vendor/
     - assets/runtime/
     - assets/runtime/vendor/
+    - assets/runtime/vendor/tesseract/
     - assets/store/
     - assets/developer/
     - docs/building-apps.md
     - assets/store/image-converter/
+    - assets/store/image-converter/ai/
     - assets/store/free-games/
     - assets/store/free-apps/
     - assets/store/price-tracker/
     - assets/store/ticket-watcher/
     - assets/store/media-downloader/
+    - assets/store/audio-downloader/
     - assets/store/doc-converter/
     - assets/store/pdf-toolkit/
+    - assets/store/equation-image/
+    - assets/store/resume-builder/
     - assets/store/video-toolkit/
     - assets/store/audio-converter/
     - assets/store/developer-toolkit/
