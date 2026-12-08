@@ -11,7 +11,7 @@ import android.os.Build
 import android.os.IBinder
 
 /**
- * Keeps WebDeck running while apps have work in progress (downloads, yt-dlp, Python scripts).
+ * Keeps AIO Tool Kit running while apps have work in progress (downloads, yt-dlp, Python scripts).
  * Without it Android freezes the app, and its child processes, as soon as the user switches away.
  * Started and stopped from Dart over the "webdeck/keepalive" channel.
  */
@@ -36,7 +36,7 @@ class TaskKeepAliveService : Service() {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
         val notification = builder
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("WebDeck")
+            .setContentTitle("AIO Tool Kit")
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)

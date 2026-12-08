@@ -1,17 +1,17 @@
-# WebDeck release artifacts
+# AIO Tool Kit release builds
 
-Built with Flutter on macOS. Regenerate via:
+Built with Flutter on macOS. Regenerate with:
 
 ```bash
 ./scripts/build_releases.sh
 ```
 
-| Artifact | Platform | Notes |
-| :--- | :--- | :--- |
-| `WebDeck-macos-arm64.zip` | macOS Apple Silicon | Unzip → `webdeck.app` |
-| `WebDeck-android-release.apk` | Android | Sideload / internal testing |
-| `WebDeck-android-release.aab` | Android | Play Console upload |
-| `WebDeck-ios-unsigned.zip` | iOS | Unsigned `Runner.app` — sign in Xcode before device/App Store |
-| `Windows-build-instructions.txt` | Windows | Build on Windows; see file |
+The builds are not stored in git (see `.gitignore`); publish them as GitHub Release assets.
 
-**Note:** These binaries are large. Prefer GitHub Releases for distribution if the git repo grows too big; keep this folder for local packaging.
+| File | Platform | Notes |
+| :--- | :--- | :--- |
+| `AIOToolkit-macos-arm64.zip` | macOS (Apple Silicon) | Unzip → `AIO Tool Kit.app` |
+| `AIOToolkit-android.apk` | Android | Install directly (sideload) |
+| `AIOToolkit-android.aab` | Android | Google Play upload (needs a release signing key) |
+| `AIOToolkit-ios-unsigned.zip` | iOS | Unsigned app; sign it in Xcode before installing on a device or uploading |
+| `AIOToolkit-windows-x64.zip` | Windows | Built on a Windows PC; see `Windows-build-instructions.txt` |

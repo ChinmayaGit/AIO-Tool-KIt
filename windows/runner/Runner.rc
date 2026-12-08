@@ -89,11 +89,11 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.webdeck.launcher" "\0"
+            VALUE "CompanyName", "AIO Tool Kit" "\0"
             VALUE "FileDescription", "AIO Tool Kit" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "toolkit" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.webdeck.launcher. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 AIO Tool Kit. All rights reserved." "\0"
             VALUE "OriginalFilename", "toolkit.exe" "\0"
             VALUE "ProductName", "AIO Tool Kit" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

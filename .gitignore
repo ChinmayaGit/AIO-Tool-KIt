@@ -51,3 +51,7 @@ app.*.map.json
 /main
 /*.exe
 /*.dll
+
+# Release builds (made by scripts/build_releases.sh; publish them as GitHub release assets instead)
+/releases/*
+!/releases/README.md

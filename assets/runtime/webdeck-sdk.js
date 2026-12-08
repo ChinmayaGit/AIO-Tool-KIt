@@ -1,6 +1,6 @@
 /*
- * WebDeck Runtime SDK — injected into every runtime app as window.webdeck.
- * Apps are static HTML/JS; WebDeck provides storage, network, files,
+ * AIO Tool Kit Runtime SDK — injected into every runtime app as window.webdeck.
+ * Apps are static HTML/JS; AIO Tool Kit provides storage, network, files,
  * notifications, background jobs and helper tools through this API.
  * Docs: docs/building-apps.md
  */
@@ -19,7 +19,7 @@
         body: JSON.stringify({ method, params: params || {} }),
       });
     } catch (e) {
-      const err = new Error('WebDeck runtime is not reachable: ' + e.message);
+      const err = new Error('AIO Tool Kit runtime is not reachable: ' + e.message);
       err.code = 'unreachable';
       throw err;
     }
@@ -27,12 +27,12 @@
     try {
       body = await res.json();
     } catch (_) {
-      const err = new Error('Invalid response from WebDeck runtime (' + res.status + ')');
+      const err = new Error('Invalid response from AIO Tool Kit runtime (' + res.status + ')');
       err.code = 'internal';
       throw err;
     }
     if (!body.ok) {
-      const err = new Error(body.error || 'WebDeck call failed');
+      const err = new Error(body.error || 'AIO Tool Kit call failed');
       err.code = body.code;
       throw err;
     }
@@ -106,7 +106,7 @@
     net: {
       fetch: (url, opts) => call('net.fetch', Object.assign({ url }, opts || {})).then(wrapResponse),
       /**
-       * Streams a file to ~/Downloads/WebDeck/<App>/ (needs "net" + "files"). No size limit.
+       * Streams a file to ~/Downloads/Toolkit/<App>/ (needs "net" + "files"). No size limit.
        * opts: {name, subdir, headers, onProgress({received,total}), onStart(d)}. Resolves with {path, name, status}.
        */
       download: async (url, opts) => {
@@ -177,7 +177,7 @@
         const task = await call('python.run', { script: opts.script, code: opts.code, args: opts.args || [], cwd: opts.cwd });
         return followTask(task, opts);
       },
-      /** pip into WebDeck's private package folder: pip(['install', 'requests']). */
+      /** pip into AIO Tool Kit's private package folder: pip(['install', 'requests']). */
       pip: async (args, opts) => {
         opts = opts || {};
         await webdeck.python.ensure(opts);
@@ -207,7 +207,7 @@
         if (!body.ok) throw Object.assign(new Error(body.error), { code: body.code });
         return body.result;
       },
-      /** Save to ~/Downloads/WebDeck/<App>/ — pass {name, text} or {name, base64 | blob}. */
+      /** Save to ~/Downloads/Toolkit/<App>/ — pass {name, text} or {name, base64 | blob}. */
       save: async (opts) => {
         if (opts && opts.blob instanceof Blob) {
           const b64 = await new Promise((resolve, reject) => {
@@ -319,7 +319,7 @@
       uninstall: (keepData) => call('suwayomi.uninstall', { keepData: keepData !== false }),
     },
 
-    /** WebDeck Cloud: reach other WebDeck users over the internet by number. Requires "link". */
+    /** AIO Tool Kit Cloud: reach other AIO Tool Kit users over the internet by number. Requires "link". */
     cloud: {
       status: () => call('cloud.status'),
       connect: () => call('cloud.connect'),
@@ -332,7 +332,7 @@
       inbox: (opts) => call('cloud.inbox', opts || {}),
     },
 
-    /** Device Link: paired WebDeck devices on the local network. Requires "link". */
+    /** Device Link: paired AIO Tool Kit devices on the local network. Requires "link". */
     link: {
       status: () => call('link.status'),
       enable: (enabled) => call('link.enable', { enabled: enabled !== false }),

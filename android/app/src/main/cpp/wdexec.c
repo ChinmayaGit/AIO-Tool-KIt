@@ -1,8 +1,8 @@
 /*
- * wdexec: lets WebDeck run programs it downloads on Android (Python, FFmpeg, QuickJS).
+ * wdexec: lets AIO Tool Kit run programs it downloads on Android (Python, FFmpeg, QuickJS).
  *
  * Android forbids executing files from an app's writable storage, but the system linker may
- * still load them. WebDeck links bin/python3, bin/ffmpeg, ... to this one small executable
+ * still load them. AIO Tool Kit links bin/python3, bin/ffmpeg, ... to this one small executable
  * (shipped in the APK, where executing is allowed). It looks up the real program with the same
  * name in $WEBDECK_RUNTIME_BIN and starts it as `linker <real program> args...`, so every
  * caller (Dart, the shell, Python's subprocess, yt-dlp) can run the tools like normal commands.
@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
     char real[PATH_MAX];
     if (snprintf(real, sizeof real, "%s/%s", root, name) >= (int)sizeof real) return 127;
     if (access(real, R_OK) != 0) {
-        fprintf(stderr, "%s: not installed (install it from WebDeck Settings > Tools)\n", name);
+        fprintf(stderr, "%s: not installed (install it from AIO Tool Kit Settings > Tools)\n", name);
         return 127;
     }
     char **args = calloc((size_t)argc + 2, sizeof(char *));

@@ -16,13 +16,13 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock apps such as Password Vault with Face ID or Touch ID.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>WebDeck apps use the microphone for voice and video calls.</string>
+	<string>AIO Tool Kit apps use the microphone for voice and video calls.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Apps such as Compass use your location for GPS coordinates, true north and track recording.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>WebDeck apps use the camera for video calls and scanning.</string>
+	<string>AIO Tool Kit apps use the camera for video calls and scanning.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>WebDeck uses your local network to find and connect to your other devices for file sharing, messages and clipboard sync.</string>
+	<string>AIO Tool Kit uses your local network to find and connect to your other devices for file sharing, messages and clipboard sync.</string>
 	<key>NSBonjourServices</key>
 	<array/>
 	<key>CFBundleDevelopmentRegion</key>
