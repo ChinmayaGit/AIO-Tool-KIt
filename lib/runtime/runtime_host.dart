@@ -22,6 +22,7 @@ import 'localsend_service.dart';
 import 'manifest.dart';
 import 'notification_service.dart';
 import 'settings_service.dart';
+import 'android_permissions.dart';
 import 'suwayomi_service.dart';
 import 'tools_service.dart';
 
@@ -107,20 +108,32 @@ class RuntimeHost {
   /// Android: the shared `Download/Toolkit` folder, so files show up in the Files app and
   /// Gallery. Null when this device doesn't let Toolkit write there (old Android without
   /// the storage permission), in which case the app-private folder is used.
-  Future<Directory?> _publicAndroidRoot() => _androidPublicRoot ??= () async {
-        try {
-          final dl = await _androidFiles.invokeMethod<String>('publicDownloads');
-          if (dl == null) return null;
-          final root = Directory(p.join(dl, 'Toolkit'));
-          await root.create(recursive: true);
-          final probe = File(p.join(root.path, '.webdeck-write-test'));
-          await probe.writeAsString('ok', flush: true);
-          await probe.delete();
-          return root;
-        } catch (_) {
-          return null;
-        }
-      }();
+  Future<Directory?> _publicAndroidRoot() async {
+    final found = await (_androidPublicRoot ??= _probePublicRoot());
+    // Not writable yet: Android 10 and older need the storage permission, so ask once, retry.
+    if (found == null && !_askedStorage) {
+      _askedStorage = true;
+      if (await AndroidPermissions.writeSharedStorage()) return _androidPublicRoot = _probePublicRoot();
+    }
+    return found;
+  }
+
+  bool _askedStorage = false;
+
+  Future<Directory?> _probePublicRoot() async {
+    try {
+      final dl = await _androidFiles.invokeMethod<String>('publicDownloads');
+      if (dl == null) return null;
+      final root = Directory(p.join(dl, 'Toolkit'));
+      await root.create(recursive: true);
+      final probe = File(p.join(root.path, '.webdeck-write-test'));
+      await probe.writeAsString('ok', flush: true);
+      await probe.delete();
+      return root;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Tells Android about new files so Gallery, music players and Files list them.
   Future<void> mediaScan(List<String> paths) async {
@@ -130,11 +143,13 @@ class RuntimeHost {
     } catch (_) {}
   }
 
-  /// `~/Downloads/Toolkit/<App Name>` (Android: `Download/Toolkit/<App Name>`;
+  /// `~/Downloads/Toolkit/<App Name>` (Android: `Download/Toolkit/<App Name>`; iOS: `Documents/<App Name>`;
   /// falls back to `<Toolkit>/downloads/<id>`).
   Future<Directory> downloadsDir(InstalledApp app) async {
     Directory? root;
     if (Platform.isAndroid) root = await _publicAndroidRoot();
+    // iOS: Documents is what the Files app shows ("On My iPhone › AIO Tool Kit").
+    if (Platform.isIOS) root = await getApplicationDocumentsDirectory();
     try {
       if (root == null) {
         final d = await getDownloadsDirectory();
@@ -155,7 +170,10 @@ class RuntimeHost {
       final path = request.url.path; // starts with "__webdeck/"
       try {
         if (request.method == 'GET' && path == '__webdeck/sdk.js') {
-          return await _asset('assets/runtime/webdeck-sdk.js', 'application/javascript; charset=utf-8');
+          // The SDK learns which platform it runs on, so pages can adapt (phones hide the app header).
+          final sdk = await rootBundle.loadString('assets/runtime/webdeck-sdk.js');
+          return Response.ok('window.__webdeckPlatform=${jsonEncode(hostPlatform)};\n$sdk',
+              headers: {'Content-Type': 'application/javascript; charset=utf-8', ..._noCache});
         }
         if (request.method == 'GET' && path == '__webdeck/ui.css') {
           return await _asset('assets/runtime/ui.css', 'text/css; charset=utf-8');
@@ -252,6 +270,17 @@ class RuntimeHost {
         body: jsonEncode(body),
         headers: {'Content-Type': 'application/json; charset=utf-8', ..._noCache},
       );
+
+  /// 'android', 'ios', 'macos', 'windows' or 'linux'.
+  static String get hostPlatform => Platform.isAndroid
+      ? 'android'
+      : Platform.isIOS
+          ? 'ios'
+          : Platform.isMacOS
+              ? 'macos'
+              : Platform.isWindows
+                  ? 'windows'
+                  : 'linux';
 
   Future<Response> _asset(String key, String contentType, {bool cache = false}) async {
     final data = await rootBundle.load(key);
@@ -417,6 +446,13 @@ class RuntimeHost {
         return _pick(app, params);
       case 'files.save':
         _require(manifest, RuntimePermission.files);
+        return _save(app, params);
+      case 'files.saveDownload':
+        // A download the user clicked (an <a download> link that phone WebViews ignore): saved
+        // into the app's own Downloads folder like a browser download, without "files".
+        params
+          ..remove('subdir')
+          ..remove('overwrite');
         return _save(app, params);
       case 'files.pickFolder':
         _require(manifest, RuntimePermission.files);
@@ -1112,6 +1148,8 @@ class RuntimeHost {
 
   Future<Map<String, dynamic>?> _pickFolder(InstalledApp app, Map<String, dynamic> params) async {
     final dir = await pickDirectory();
+    // Reading other apps' pictures, videos and music in that folder needs media access.
+    if (dir != null) await AndroidPermissions.readMedia();
     if (dir == null) return null;
     await _addGrants(app.id, [dir]);
     return {'path': dir, 'name': p.basename(dir), 'files': await _listFiles(app, dir, params)};
@@ -1315,6 +1353,17 @@ class RuntimeHost {
         } else {
           await _androidFiles.invokeMethod('open', {'path': path});
         }
+      } catch (e) {
+        throw RuntimeError('failed', 'Could not open: $e');
+      }
+      return;
+    }
+    if (Platform.isIOS) {
+      // Files open in a preview with the share sheet (Save to Files, AirDrop, other apps);
+      // folders open in the Files app.
+      try {
+        final isDir = await FileSystemEntity.isDirectory(path);
+        await _androidFiles.invokeMethod(isDir || reveal ? 'openFolder' : 'open', {'path': isDir || !reveal ? path : p.dirname(path)});
       } catch (e) {
         throw RuntimeError('failed', 'Could not open: $e');
       }

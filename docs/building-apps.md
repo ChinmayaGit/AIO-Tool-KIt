@@ -1,7 +1,7 @@
 # Building WebDeck apps
 
 A WebDeck app is a folder of static files (HTML, JS, CSS) plus a `webdeck.json` manifest.
-It has **no backend of its own**. Storage, networking, files, notifications, background
+It **works offline** and has **no backend of its own** — nothing goes to a server, and everything happens locally and stays locally on the user's device. Storage, networking, files, notifications, background
 checks and helper programs (yt-dlp, FFmpeg, Pandoc, LibreOffice) come from WebDeck through
 `window.webdeck`, which is injected into every page.
 

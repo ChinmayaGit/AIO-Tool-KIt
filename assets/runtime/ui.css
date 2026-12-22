@@ -203,3 +203,14 @@ textarea.wd-input { resize: vertical; min-height: 120px; font-family: var(--wd-m
   h1 { font-size: 21px; }
   .wd-header .wd-icon { width: 42px; height: 42px; font-size: 19px; }
 }
+
+/* Phones (Android, iOS): the Toolkit shell already shows the app's name, so the in-app
+   title header (icon, title, subtitle) is hidden; buttons or tabs placed in it stay. */
+html.wd-mobile .wd-header > .wd-icon,
+html.wd-mobile .wd-header > h1,
+html.wd-mobile .wd-header > .wd-sub,
+html.wd-mobile .wd-header > div:has(> h1),
+html.wd-mobile .wd-header > div:has(> .wd-sub) { display: none; }
+html.wd-mobile .wd-header { margin-bottom: 12px; }
+html.wd-mobile .wd-header:not(:has(> :not(.wd-icon, .wd-spacer, h1, .wd-sub, div:has(> h1), div:has(> .wd-sub)))) { display: none; }
+html.wd-mobile .wd-app { padding-top: 12px; }

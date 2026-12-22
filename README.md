@@ -1,10 +1,21 @@
 # AIO Tool Kit
 
+> **Works Offline · Nothing Goes to a Server · Everything Happens Locally & Stays Locally**
+>
+> AIO Tool Kit runs 100% locally on your device. All built-in tools, file processing, AI models (OCR, background removal), and app data storage happen on-device and **stay on-device**. No accounts are required, no files or data are uploaded to any server, and there is no tracking or telemetry.
+
 **AIO Tool Kit** is the app store and extension host that used to be part of WebDeck: ready-made apps (downloaders, converters, trackers, Calls, Compass…) and extensions built with a `webdeck.json` manifest and the `window.webdeck` SDK, plus WebDeck Cloud and Device Link.
 
-Installing plain web/Python/Node projects is WebDeck's job (`../WebDeck`). Toolkit installs apps from its Store, plus custom extensions you upload as a `.zip` or folder with a `webdeck.json` (Home → **+** → Upload extension). Extensions run on the Toolkit runtime with no server of their own (Android included).
+Installing plain web/Python/Node projects is WebDeck's job (`../WebDeck`). Toolkit installs apps from its Store, plus custom extensions you upload as a `.zip` or folder with a `webdeck.json` (Home → **+** → Upload extension). Extensions run locally on the Toolkit runtime with no server of their own (Android included) — everything happens locally and stays locally.
 
 Toolkit is a separate app (`com.webdeck.toolkit`, data in `Documents/Toolkit`, files in `Downloads/Toolkit`), so it installs side by side with WebDeck. The extension format is unchanged: `webdeck.json` and `window.webdeck`.
+
+## Offline-first & local-only by design
+
+- **Works offline:** All 54 built-in Store apps and shared open-source runtime libraries (`pdf-lib`, PDF.js, Tesseract OCR, ONNX Runtime, FFmpeg, Pandoc, etc.) are bundled or run locally on your device, so you can work without an internet connection.
+- **Nothing goes to a server:** There is no central backend, no account requirement, and no cloud upload. Your documents, images, audio, video, passwords, notes, and app data are never sent to a remote server.
+- **Everything happens locally and stays locally:** Processing happens directly on your CPU/device via a local loopback runtime, and all app databases, key-value stores, and exported files remain strictly in your local storage (`Documents/Toolkit` and `Downloads/Toolkit`).
+- **Optional network features:** Apps that explicitly fetch from the internet (such as Downloaders, Radio, Live TV, or optional daily GitHub release checks for upstream tracking) only connect when you use them, directly from your device with no intermediary server. Local Wi-Fi features like **Device Link** and **shareAnything** communicate peer-to-peer on your own network.
 
 ---
 
@@ -20,11 +31,11 @@ The **Store** features a transparent app bar, a compact search bar with an **Inf
 - **Connect & Explore** — **Connectivity**, **Shopping & Finance**, **Downloads**, and **Monitoring**.
 - **Coming Soon** — Upcoming apps currently in development.
 
-Store apps are static web apps with a `webdeck.json` manifest. They have no backend of their own: WebDeck **is** their backend. Through `window.webdeck` each app gets:
+Store apps are static web apps with a `webdeck.json` manifest that are bundled with Toolkit and **work offline**. They have no backend of their own and send nothing to any server: Toolkit **is** their local runtime, so everything happens locally and stays locally on your device. Through `window.webdeck` each app gets:
 
 | Service | What the app gets |
 | :--- | :--- |
-| `db` / `kv` | Private document + key/value storage (`appdata/<id>/`), no database server |
+| `db` / `kv` | Private local document + key/value storage (`appdata/<id>/`), no database server — stays on device |
 | `net` | Server-side fetch without CORS limits (for trackers and scrapers) |
 | `files` | Native file picker, save to `~/Downloads/WebDeck/<App>/`, reveal/open |
 | `notify` | Activity inbox + desktop notifications |
@@ -54,7 +65,7 @@ Built-in apps (`assets/store/`, 54 total), grouped by Store category:
 | **3D** | **3D Model Converter**: OBJ ⇄ STL (binary/ASCII) offline |
 | **Tools** | **Password Vault** (AES-256 on device; logins with TOTP codes, cards, bank accounts, identities, PINs, notes, generator, breach check, Bitwarden/browser CSV import/export); **Compass & Digital Level** (true/magnetic north, World Magnetic Model, live GPS, track recording, elevation chart, OpenStreetMap, GPX import/export, bubble level) |
 
-**Device Link** (Settings → Device Link) connects WebDeck on your phone and computers on the same Wi-Fi: devices discover each other, pair once with a 6-digit code, and every message, file and clipboard update is signed with the shared secret. It is off by default.
+**Device Link** (Settings → Device Link) connects WebDeck on your phone and computers on the same Wi-Fi: devices discover each other, pair once with a 6-digit code, and every message, file and clipboard update is signed with the shared secret. Everything stays on your local Wi-Fi — nothing goes to a server, and it is off by default.
 
 More can be added through remote catalogs in Settings → Store sources, with no WebDeck release needed.
 
@@ -112,6 +123,8 @@ Toolkit no longer installs plain web projects; only Store apps and custom extens
 
 ## What it does
 
+Everything runs locally on your device — works offline, nothing goes to a server, and all app data stays local:
+
 | Capability | Description |
 | :--- | :--- |
 | **Upload extensions** | A `.zip` or folder with a `webdeck.json` |
@@ -162,6 +175,8 @@ You can switch engines in the Studio header when more than one store is availabl
 ---
 
 ## Architecture
+
+Everything happens locally on your device (`127.0.0.1` loopback + local storage) — nothing goes to a remote server and all files stay on-device:
 
 ```
    Local .zip / folder

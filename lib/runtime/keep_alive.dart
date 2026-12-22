@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'android_permissions.dart';
+
 /// Keeps Toolkit running in the background on Android while work is in progress.
 ///
 /// Android freezes background apps, and every process they started, so a yt-dlp download or a
@@ -17,6 +19,7 @@ class KeepAlive {
   /// Starts (or updates) the service for [id]; [label] names the work in the notification.
   static void acquire(String id, String label) {
     if (!Platform.isAndroid) return;
+    AndroidPermissions.notifications(); // so the "running" notification can show (Android 13+)
     _holders[id] = label;
     _sync();
   }

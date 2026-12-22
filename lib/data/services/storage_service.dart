@@ -19,6 +19,21 @@ class StorageService {
     }
 
     final docDir = await getApplicationDocumentsDirectory();
+    if (Platform.isIOS) {
+      // iOS shows Documents in the Files app (that is where saved files go), so Toolkit's own
+      // data lives in Application Support instead. Older builds kept it in Documents.
+      final support = Directory(p.join((await getApplicationSupportDirectory()).path, 'Toolkit'));
+      final old = Directory(p.join(docDir.path, 'Toolkit'));
+      if (!await support.exists()) {
+        await support.parent.create(recursive: true);
+        if (await old.exists()) {
+          await old.rename(support.path);
+        } else {
+          await support.create(recursive: true);
+        }
+      }
+      return support;
+    }
     final webDeckDir = Directory(p.join(docDir.path, 'Toolkit'));
 
     if (!await webDeckDir.exists()) {

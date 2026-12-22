@@ -8,6 +8,14 @@
   'use strict';
   if (window.webdeck) return;
 
+  // Platform the app runs on ('android', 'ios', 'macos', 'windows', 'linux'); phones get a
+  // `wd-mobile` class on <html>, where the shared stylesheet hides the in-app title header
+  // (the Toolkit shell already shows the app's name).
+  const PLATFORM = window.__webdeckPlatform || 'web';
+  const MOBILE = PLATFORM === 'android' || PLATFORM === 'ios';
+  document.documentElement.classList.add('wd-platform-' + PLATFORM);
+  if (MOBILE) document.documentElement.classList.add('wd-mobile');
+
   const API = '/__webdeck/api';
 
   async function call(method, params) {
@@ -81,6 +89,9 @@
   const runId = qs.get('webdeck_run');
 
   const webdeck = {
+    /** Where the app runs: 'android', 'ios', 'macos', 'windows' or 'linux'. */
+    platform: PLATFORM,
+    isMobile: MOBILE,
     version: '1.0.0',
     call,
 
@@ -450,6 +461,41 @@
       el.spellcheck = false;
     }
   }, true);
+
+  // Phone WebViews ignore <a download> links (and a.click() on them), so files an app
+  // "downloads" that way would silently go nowhere. On phones they are saved into the app's
+  // folder in Downloads instead (Android: Download/Toolkit/<App>, iOS: Files › AIO Tool Kit).
+  if (MOBILE) {
+    const saveLink = (a) => {
+      const href = a.href;
+      const name = a.getAttribute('download') || decodeURIComponent((href.split(/[?#]/)[0].split('/').pop() || '')) || 'download';
+      // Start reading at once: apps often revoke a blob: URL right after click().
+      const blob = fetch(href).then((r) => r.blob());
+      (async () => {
+        const data = await blob;
+        const b64 = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(String(fr.result));
+          fr.onerror = () => reject(fr.error);
+          fr.readAsDataURL(data);
+        });
+        const saved = await call('files.saveDownload', { name, base64: b64 });
+        webdeck.ui.toast('Saved ' + saved.name + (PLATFORM === 'ios' ? ' to Files › AIO Tool Kit' : ' to Downloads › Toolkit'), 'ok');
+      })().catch((e) => webdeck.ui.toast('Could not save ' + name + ': ' + e.message, 'error'));
+    };
+    const isDownload = (a) => a && a.hasAttribute('download') && a.href && !/^javascript:/i.test(a.href);
+    const nativeClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (isDownload(this)) return saveLink(this);
+      return nativeClick.call(this);
+    };
+    document.addEventListener('click', (e) => {
+      const a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
+      if (!isDownload(a) || e.defaultPrevented) return;
+      e.preventDefault();
+      saveLink(a);
+    });
+  }
 
   window.webdeck = webdeck;
   window.dispatchEvent(new Event('webdeck:ready'));
